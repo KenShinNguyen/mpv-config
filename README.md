@@ -23,7 +23,7 @@ Xem/tải phụ đề YouTube và phát URL cần có [yt-dlp](https://github.co
 
 ## Điểm nổi bật
 
-- **gpu-api tự động theo hệ điều hành**: Windows → `d3d11`, Linux → `vulkan`, macOS → mặc định (xem `profiles.conf`).
+- **gpu-api tự động theo hệ điều hành**: Windows → `d3d11`, Linux → `vulkan`, macOS → `vulkan` qua MoltenVK (`gpu-context=macvk`) kèm HDR trên màn hình EDR (xem `profiles.conf`).
 - **3 profile chất lượng**: `HighQuality` (RAVU + CfL Prediction), `Balanced` (mặc định), `Fast` — chuyển đổi qua menu chuột phải.
 - **Menu chuột phải** (uosc) chứa gần như toàn bộ chức năng: mở file/URL, playlist, track, shaders, screenshot, cắt video…
 - **Ưu tiên ngôn ngữ**: audio Nhật → Việt → Anh, phụ đề Việt.
@@ -37,11 +37,11 @@ Xem/tải phụ đề YouTube và phát URL cần có [yt-dlp](https://github.co
 | `Tab` | Ẩn/hiện giao diện |
 | `→` | Bấm nhanh: tua tới 5s — Giữ: tua nhanh dần (evafast) |
 | `Alt+f` | Bật/tắt chế độ tua nhanh mà không cần giữ phím |
-| `Ctrl+v` | Phát file/URL từ clipboard |
+| `Ctrl+v` (macOS: `Cmd+v`) | Phát file/URL từ clipboard |
 | `h` | Lịch sử phát (memo) |
 | `Alt+s` | Bật/tắt bỏ qua đoạn quảng cáo YouTube (SponsorBlock) |
 | `-` / `y` | Chọn chất lượng video / audio (stream) |
-| `Shift+w` | Cắt video thành WebM |
+| `Shift+w` | Cắt video thành WebM/WebP/GIF… |
 | `Ctrl+Shift+s` | Cắt video lossless |
 | `s` / `e` | Screenshot ra file / clipboard |
 | `?` | Xem toàn bộ phím tắt |
