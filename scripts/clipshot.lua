@@ -27,7 +27,15 @@ if platform == 'windows' then
 elseif platform == 'darwin' then
     file = os.getenv('TMPDIR')..'/'..o.name
     -- png: «class PNGf»
-    local type = o.type ~= '' and o.type or 'JPEG picture'
+    -- LOCAL MODIFICATION: clipshot.conf dùng chung cho mọi OS và ghi kiểu MIME
+    -- (image/png) cho xclip; AppleScript không hiểu MIME nên đổi sang tên lớp
+    -- tương ứng, nếu không `osascript` sẽ báo lỗi và clipboard trống.
+    local mime_to_class = {
+        ['image/png'] = '«class PNGf»',
+        ['image/jpeg'] = 'JPEG picture',
+        ['image/jpg'] = 'JPEG picture',
+    }
+    local type = mime_to_class[o.type] or (o.type ~= '' and o.type or 'JPEG picture')
     cmd = {
         'osascript', '-e', ([[
             set the clipboard to ( ¬
