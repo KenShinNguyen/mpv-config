@@ -24,7 +24,7 @@ Xem/tải phụ đề YouTube và phát URL cần có [yt-dlp](https://github.co
 ## Điểm nổi bật
 
 - **gpu-api tự động theo hệ điều hành**: Windows → `d3d11`, Linux → `vulkan`, macOS → mặc định (xem `profiles.conf`).
-- **3 profile chất lượng**: `HighQuality` (RAVU + CfL Prediction, mặc định), `Balanced`, `Fast` — chuyển đổi qua menu chuột phải.
+- **3 profile chất lượng**: `HighQuality` (RAVU + CfL Prediction), `Balanced` (mặc định), `Fast` — chuyển đổi qua menu chuột phải.
 - **Menu chuột phải** (uosc) chứa gần như toàn bộ chức năng: mở file/URL, playlist, track, shaders, screenshot, cắt video…
 - **Ưu tiên ngôn ngữ**: audio Nhật → Việt → Anh, phụ đề Việt.
 - Screenshot lưu tại `~/Pictures/mpv` (đổi trong `mpv.conf` nếu muốn).
