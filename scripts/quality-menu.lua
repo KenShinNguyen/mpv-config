@@ -1,4 +1,4 @@
--- quality-menu 4.1.1 - 2023-Oct-22
+-- quality-menu 4.2.1 - 2025-Jun-29
 -- https://github.com/christoph-heinrich/mpv-quality-menu
 --
 -- Change the stream video and audio quality on the fly.
@@ -21,9 +21,6 @@ local opts = {
     down_binding = 'DOWN WHEEL_DOWN',
     select_binding = 'ENTER MBTN_LEFT',
     close_menu_binding = 'ESC MBTN_RIGHT',
-
-    --youtube-dl version(could be youtube-dl or yt-dlp, or something else)
-    ytdl_ver = 'yt-dlp',
 
     --formatting / cursors
     selected_and_active     = '▶  - ',
@@ -80,9 +77,6 @@ local opts = {
     {"default" : "bestaudio/best"}
     ]
     ]],
-
-    --automatically fetch available formats when opening an url
-    fetch_on_start = true,
 
     --show the video format menu after opening an url
     start_with_menu = false,
@@ -174,9 +168,6 @@ end
 opts.font_size = tonumber(opts.style_ass_tags:match('\\fs(%d+%.?%d*)')) or mp.get_property_number('osd-font-size') or 25
 opts.curtain_opacity = math.max(math.min(opts.curtain_opacity, 1), 0)
 
-local locale = {}
-function t(text) return locale[text] or text end
-
 ---@param input string
 ---@param separator string
 ---@return string[]
@@ -250,7 +241,7 @@ local function reload_resume()
     -- we should provide offset from the start. Stream doesn't have fixed start.
     -- Decent choice would be to reload stream from it's current 'live' position.
     -- That's the reason we don't pass the offset when reloading streams.
-    if reload_duration and reload_duration > 0 then
+    if reload_duration and reload_duration > 0 and time_pos then
         local function seeker()
             mp.commandv('seek', time_pos, 'absolute+exact')
             mp.unregister_event(seeker)
@@ -284,15 +275,8 @@ states.audio_fetching.to_other_type = states.video_fetching
 local open_menu_state = nil
 ---@type string | nil
 local current_url = nil
----@type {[string]: table}
-local currently_fetching = {}
+---@type function | nil
 local destructor = nil
-
-local ytdl = {
-    path = opts.ytdl_ver,
-    searched = false,
-    blacklisted = {}
-}
 
 local menu_open
 local menu_close
@@ -499,9 +483,10 @@ end
 
 ---@return string | nil
 local function get_url()
-    local path = mp.get_property('path')
+    local path, n = mp.get_property('path'), nil
     if not path then return nil end
-    path = path:gsub('ytdl://', '') -- Strip possible ytdl:// prefix.
+    path, n = path:gsub('^ytdl://', '') -- Strip possible ytdl:// prefix.
+    if n > 0 then return path end
 
     ---@param str string
     ---@return boolean
@@ -552,109 +537,6 @@ local function process_json_string(json)
     end
 
     return process_json(json_table)
-end
-
----@param url string
-local function download_formats(url)
-    if currently_fetching[url] then return end
-
-    msg.info('fetching available formats...')
-
-    if not (ytdl.searched) then
-        local ytdl_mcd = mp.find_config_file(opts.ytdl_ver)
-        if not (ytdl_mcd == nil) then
-            msg.verbose('found ytdl at: ' .. ytdl_mcd)
-            ytdl.path = ytdl_mcd
-        end
-        ytdl.searched = true
-    end
-
-    local ytdl_format = mp.get_property('ytdl-format')
-    local raw_options = mp.get_property_native('ytdl-raw-options')
-    local command = { ytdl.path, '--no-warnings', '--no-playlist', '-J' }
-    if ytdl_format and #ytdl_format > 0 and ytdl_format ~= 'ytdl' then
-        command[#command + 1] = '-f'
-        command[#command + 1] = ytdl_format
-    end
-    for param, arg in pairs(raw_options) do
-        command[#command + 1] = '--' .. param
-        if #arg > 0 then
-            command[#command + 1] = arg
-        end
-    end
-    if opts.ytdl_ver == 'yt-dlp' then command[#command + 1] = '--no-match-filter' end
-    command[#command + 1] = '--'
-    command[#command + 1] = url
-
-    msg.verbose('calling ytdl with command: ' .. table.concat(command, ' '))
-
-    --- result.status is exit status
-    --- result.error_string can be empty string, 'killed' or 'init'
-    ---@param success boolean
-    ---@param result { status: integer, stdout: string, stderr: string, error_string: string , killed_by_us: boolean }
-    ---@param error string | nil
-    local function callback(success, result, error)
-        currently_fetching[url] = nil
-        if result.killed_by_us then return end
-        if result.status < 0 or result.stdout == '' or result.error_string ~= '' then
-            osd_message('fetching formats failed...', 2)
-            msg.verbose('status:', result.status)
-            msg.verbose('reason:', result.error_string)
-            msg.verbose('stdout:', result.stdout)
-            msg.verbose('stderr:', result.stderr)
-
-            -- trim our stderr to avoid spurious newlines
-            local ytdl_err = result.stderr:gsub('^%s*(.-)%s*$', '%1')
-            msg.error(ytdl_err)
-            local err = 'ytdl failed: '
-            if result.error_string and result.error_string == 'init' then
-                err = err .. 'not found or not enough permissions'
-            elseif not result.killed_by_us then
-                err = err .. 'unexpected error occurred'
-            else
-                err = string.format('%s returned "%d"', err, result.status)
-            end
-            msg.error(err)
-            if string.find(ytdl_err, 'yt%-dl%.org/bug') then
-                -- check version
-                local version_command = {
-                    name = 'subprocess',
-                    capture_stdout = true,
-                    args = { ytdl.path, '--version' }
-                }
-                local version_string = mp.command_native(version_command).stdout
-                local year, month, day = string.match(version_string, '(%d+).(%d+).(%d+)')
-
-                -- sanity check
-                if (tonumber(year) < 2000) or (tonumber(month) > 12) or
-                    (tonumber(day) > 31) then
-                    return
-                end
-                local version_ts = os.time { year = year, month = month, day = day }
-                if (os.difftime(os.time(), version_ts) > 60 * 60 * 24 * 90) then
-                    msg.warn('It appears that your ytdl version is severely out of date.')
-                end
-            end
-            return
-        end
-
-        msg.verbose('ytdl succeeded!')
-        local data = process_json_string(result.stdout)
-        url_data[url] = data
-        uosc_set_format_counts()
-
-        if not data then return end
-        if open_menu_state and open_menu_state == open_menu_state.to_fetching and url == current_url then
-            menu_open(open_menu_state)
-        end
-    end
-
-    currently_fetching[url] = mp.command_native_async({
-        name = 'subprocess',
-        args = command,
-        capture_stdout = true,
-        capture_stderr = true
-    }, callback)
 end
 
 ---Unknown format falls back on highest ranked format if possible
@@ -778,43 +660,20 @@ local function text_menu_open(formats, active_format, menu_type)
         draw_menu()
     end
 
-    local update_margins;
-    if utils.shared_script_property_set then
-        update_margins = function()
-            local shared_props = mp.get_property_native('shared-script-properties')
-            local val = shared_props['osc-margins']
-            if val then
-                -- formatted as '%f,%f,%f,%f' with left, right, top, bottom, each
-                -- value being the border size as ratio of the window size (0.0-1.0)
-                local vals = {}
-                for v in string.gmatch(val, '[^,]+') do
-                    vals[#vals + 1] = tonumber(v)
-                end
-                margin_top = vals[3] -- top
-                margin_bottom = vals[4] -- bottom
-            else
-                margin_top = 0
-                margin_bottom = 0
-            end
-            draw_menu()
+    local update_margins = function(_, val)
+        if not val then
+            val = mp.get_property_native('user-data/osc/margins')
         end
-        mp.observe_property('shared-script-properties', 'native', update_margins)
-    else
-        update_margins = function(_, val)
-            if not val then
-                val = mp.get_property_native('user-data/osc/margins')
-            end
-            if val then
-                margin_top = val.t
-                margin_bottom = val.b
-            else
-                margin_top = 0
-                margin_bottom = 0
-            end
-            draw_menu()
+        if val then
+            margin_top = val.t
+            margin_bottom = val.b
+        else
+            margin_top = 0
+            margin_bottom = 0
         end
-        mp.observe_property('user-data/osc/margins', 'native', update_margins)
+        draw_menu()
     end
+    mp.observe_property('user-data/osc/margins', 'native', update_margins)
 
     update_dimensions()
     update_margins()
@@ -929,7 +788,7 @@ end
 ---@param menu_type UIState
 local function uosc_menu_open(formats, active_format, menu_type)
     local menu = {
-        title = t(menu_type.type_capitalized),
+        title = menu_type.type_capitalized .. ' Formats',
         items = {},
         type = 'quality-menu-' .. menu_type.name,
         keep_open = true,
@@ -938,6 +797,32 @@ local function uosc_menu_open(formats, active_format, menu_type)
             script_name,
             'uosc-menu-closed',
             menu_type.name,
+        }
+    }
+
+    menu.items[#menu.items + 1] = {
+        title = menu_type.to_other_type.type_capitalized,
+        italic = true,
+        bold = true,
+        hint = 'open menu',
+        value = {
+            'script-message-to',
+            script_name,
+            menu_type.to_other_type.type .. '_formats_toggle',
+        },
+    }
+    menu.items[#menu.items + 1] = {
+        title = 'Disabled',
+        italic = true,
+        muted = true,
+        hint = '—',
+        active = active_format == '',
+        value = {
+            'script-message-to',
+            script_name,
+            menu_type.type .. '-format-set',
+            current_url,
+            '',
         }
     }
 
@@ -955,21 +840,6 @@ local function uosc_menu_open(formats, active_format, menu_type)
             }
         }
     end
-
-    menu.items[#menu.items + 1] = {
-        title = t('Disabled'),
-        italic = true,
-        muted = true,
-        hint = '—',
-        active = active_format == '',
-        value = {
-            'script-message-to',
-            script_name,
-            menu_type.type .. '-format-set',
-            current_url,
-            '',
-        }
-    }
 
     uosc_show_menu(menu, menu_type)
     destructor = function()
@@ -1016,7 +886,7 @@ local function format_table(formats, columns, column_align_left)
         end
     end
 
-    local identical_columns = identical_for_all(formats, columns)
+    local identical_columns = #formats < 2 and {} or identical_for_all(formats, columns)
 
     local show_columns = {}
     for i, width in ipairs(column_widths) do
@@ -1049,7 +919,7 @@ end
 ---@param columns string[]
 ---@return string[]
 local function format_csv(formats, columns)
-    local identical_props = identical_for_all(formats, columns)
+    local identical_props = #formats < 2 and {} or identical_for_all(formats, columns)
     local hints = {}
     for i, format in ipairs(formats) do
         local row = {}
@@ -1097,7 +967,7 @@ local function loading_message(menu_type)
     if uosc_available then
         if open_menu_state and open_menu_state == menu_type then return end
         local menu = {
-            title = menu_type.type_capitalized,
+            title = menu_type.type_capitalized .. ' Formats',
             items = { { icon = 'spinner', selectable = false, value = 'ignore' } },
             type = 'quality-menu-' .. menu_type.name,
             keep_open = true,
@@ -1127,7 +997,6 @@ function menu_open(menu_type)
     if not data then
         if opts.fetch_formats then
             loading_message(menu_type)
-            download_formats(current_url)
             return
         end
 
@@ -1204,12 +1073,6 @@ mp.register_event('start-file', function()
     end
 end)
 
-mp.register_event('file-loaded', function()
-    if not (opts.fetch_formats and opts.fetch_on_start) then return end
-    if not current_url or url_data[current_url] then return end
-    download_formats(current_url)
-end)
-
 -- run before ytdl_hook, which uses a priority of 10
 mp.add_hook('on_load', 9, function()
     local path = mp.get_property('path')
@@ -1280,5 +1143,35 @@ mp.register_script_message('uosc-version', function(version)
 end)
 mp.commandv('script-message-to', 'uosc', 'get-version', mp.get_script_name())
 
-mp.commandv('script-message-to', 'uosc', 'get-locale', mp.get_script_name())
-mp.register_script_message('uosc-locale', function(json) locale = utils.parse_json(json) end)
+mp.observe_property('user-data/mpv/ytdl/json-subprocess-result', 'native', function(_, ytdl_result)
+    if not ytdl_result then
+        -- property gets deleted in on_after_end_file hook
+        return
+    end
+
+    if not current_url then
+        osd_message('current_url is nil', 2)
+        msg.error('current_url is nil')
+        return
+    end
+
+    local json = ytdl_result.stdout
+
+    if ytdl_result.status ~= 0 or json == '' then
+        json = nil
+        osd_message('fetching formats failed...', 2)
+    elseif json then
+        ---@type Data | nil
+        local data = url_data[current_url]
+        if data == nil then
+            data = process_json_string(json)
+            url_data[current_url] = data
+            uosc_set_format_counts()
+        end
+        if not data then return end
+        if open_menu_state and open_menu_state == open_menu_state.to_fetching then
+            menu_open(open_menu_state)
+        end
+    end
+
+end)
