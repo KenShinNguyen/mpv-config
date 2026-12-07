@@ -24,7 +24,7 @@ Xem/tải phụ đề YouTube và phát URL cần có [yt-dlp](https://github.co
 ### macOS: cài mpv qua Homebrew
 
 Nên dùng bản build của [deus0ww/homebrew-tap](https://github.com/deus0ww/homebrew-tap): có sẵn MoltenVK (cho profile
-`gpu-api-macos` chạy Vulkan), yt-dlp, libbs2b và rubberband (cho hai mục âm thanh ở dưới).
+`gpu-api` tự chọn Vulkan), yt-dlp, libbs2b và rubberband (cho hai mục âm thanh ở dưới).
 
 ```sh
 brew tap deus0ww/tap
@@ -36,7 +36,7 @@ của chính máy đang cài nên không chép sang máy khác được.
 
 ## Điểm nổi bật
 
-- **gpu-api tự động theo hệ điều hành**: Windows → `d3d11`, Linux → `vulkan`, macOS → `vulkan` qua MoltenVK (`gpu-context=macvk`) kèm HDR trên màn hình EDR (xem `profiles.conf`).
+- **gpu-api tự động theo hệ điều hành** (chế độ auto của mpv): Windows → `d3d11`, Linux → `vulkan`, macOS → `vulkan` qua MoltenVK, kèm HDR trên màn hình EDR (profile `macos` trong `profiles.conf`).
 - **3 profile chất lượng**: `HighQuality` (RAVU + CfL Prediction), `Balanced` (mặc định), `Fast` — chuyển đổi qua menu chuột phải.
 - **Menu chuột phải** (uosc) chứa gần như toàn bộ chức năng: mở file/URL, playlist, track, shaders, screenshot, cắt video…
 - **Ưu tiên ngôn ngữ**: audio Nhật → Việt → Anh, phụ đề Việt.
