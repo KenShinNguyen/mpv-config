@@ -21,12 +21,26 @@ git clone https://github.com/KenShinNguyen/mpv-config <thư-mục-cấu-hình-mp
 
 Xem/tải phụ đề YouTube và phát URL cần có [yt-dlp](https://github.com/yt-dlp/yt-dlp) trong `PATH`.
 
+### macOS: cài mpv qua Homebrew
+
+Nên dùng bản build của [deus0ww/homebrew-tap](https://github.com/deus0ww/homebrew-tap): có sẵn MoltenVK (cho profile
+`gpu-api-macos` chạy Vulkan), yt-dlp, libbs2b và rubberband (cho hai mục âm thanh ở dưới).
+
+```sh
+brew tap deus0ww/tap
+brew install deus0ww/tap/mpv
+```
+
+Bản này xung đột với cask `stolendata-mpv`, gỡ cask đó trước nếu đã cài. Bản build được tối ưu cho CPU
+của chính máy đang cài nên không chép sang máy khác được.
+
 ## Điểm nổi bật
 
 - **gpu-api tự động theo hệ điều hành**: Windows → `d3d11`, Linux → `vulkan`, macOS → `vulkan` qua MoltenVK (`gpu-context=macvk`) kèm HDR trên màn hình EDR (xem `profiles.conf`).
 - **3 profile chất lượng**: `HighQuality` (RAVU + CfL Prediction), `Balanced` (mặc định), `Fast` — chuyển đổi qua menu chuột phải.
 - **Menu chuột phải** (uosc) chứa gần như toàn bộ chức năng: mở file/URL, playlist, track, shaders, screenshot, cắt video…
 - **Ưu tiên ngôn ngữ**: audio Nhật → Việt → Anh, phụ đề Việt.
+- **Âm thanh cho tai nghe** (menu Audio): crossfeed `bs2b` giảm mệt tai khi nghe nhạc stereo; `rubberband` giữ cao độ tốt hơn khi đổi tốc độ. Cần bản mpv/ffmpeg có libbs2b và rubberband (bản Homebrew ở trên có sẵn); bản thiếu chỉ báo lỗi khi bấm.
 - Screenshot lưu tại `~/Pictures/mpv` (đổi trong `mpv.conf` nếu muốn).
 
 ## Phím tắt đáng chú ý
