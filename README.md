@@ -150,8 +150,15 @@ cplayer: Set property: http-proxy="http://127.0.0.1:6954"
 ```
 
 thì proxy đó đang đứng giữa và có thể tự nó trả 403. Repo này **không** chứa
-script nào như vậy — nếu có là do tự thêm vào `scripts/`. Tắt bằng cách đổi tên
-thư mục script đó (thêm hậu tố bất kỳ) rồi mở lại mpv. Lưu ý: tắt proxy mà log
+script nào như vậy — nếu có là do tự thêm vào `scripts/`. Với `http-ytproxy`,
+tắt thử cho một lần chạy bằng `mpv --script-opts=http-ytproxy=no <URL>`; với
+script khác, đổi tên thư mục script đó (thêm hậu tố bất kỳ) rồi mở lại mpv.
+
+Bản `http-ytproxy` mới chỉ đặt `http-proxy` cho riêng file YouTube đang phát
+(file-local), nên file local hay stream khác phát sau đó không còn đi qua proxy.
+Tuỳ chọn có thể đặt trong `script-opts/http-ytproxy.conf` (VD `chunk-size=`,
+`extra-hosts=` cho instance Invidious/Piped riêng) — file này không có trong repo
+vì script cài ở `scripts/http-ytproxy/` (đã gitignore). Lưu ý: tắt proxy mà log
 vẫn còn `403 Forbidden` thì proxy không phải thủ phạm, quay lại nguyên nhân 1.
 
 > Đừng ép `extractor-args="youtube:player_client=..."` theo phỏng đoán — chọn
