@@ -162,6 +162,12 @@ def check_input_conf() -> tuple[dict[str, int], set[str]]:
             if script:
                 name = script.replace("-", "_")
                 referenced_bindings.add("%s/%s" % (name, binding))
+                if "-" in script:
+                    error(
+                        "input.conf:%d: 'script-binding %s/...': mpv đổi '-' trong "
+                        "tên script thành '_', phải viết '%s/...' thì phím mới chạy"
+                        % (no, script, name)
+                    )
                 if name not in SCRIPTS and name not in BUILTIN_SCRIPTS:
                     error(
                         "input.conf:%d: script-binding trỏ tới script '%s' "
