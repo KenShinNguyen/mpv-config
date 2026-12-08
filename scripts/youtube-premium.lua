@@ -4,32 +4,36 @@
 -- cho các video mở sau đó cho tới khi bấm lại.
 -- Bản 616 chỉ có khi cookie là tài khoản YouTube Premium; không có thì
 -- yt-dlp tự rơi về bản DASH như thường.
+--
+-- Không sửa option ytdl-format toàn cục: format được đặt riêng cho từng file
+-- (file-local) trong hook on_load, chạy trước ytdl_hook (priority 10), nên
+-- trạng thái hiển thị luôn khớp với bản thật sự được mở.
 
-local default_format = nil
 local premium = false
+
+local function premium_format()
+    return "(bestvideo[protocol=https][height>1080]/616/bestvideo[protocol=https])"
+        .. "+bestaudio[protocol=https]/" .. mp.get_property("options/ytdl-format", "")
+end
 
 local function is_remote(path)
     return path and (path:find("^https?://") or path:find("^ytdl://"))
 end
 
+mp.add_hook("on_load", 8, function()
+    if premium and is_remote(mp.get_property("path")) then
+        mp.set_property("file-local-options/ytdl-format", premium_format())
+    end
+end)
+
 local function toggle()
-    local path = mp.get_property("path")
-    if default_format == nil then
-        default_format = mp.get_property("ytdl-format", "")
-    end
     premium = not premium
-    if premium then
-        mp.set_property("ytdl-format",
-            "(bestvideo[protocol=https][height>1080]/616/bestvideo[protocol=https])"
-            .. "+bestaudio[protocol=https]/" .. default_format)
-        mp.osd_message("YouTube: bản Premium 1080p (616) — tua chậm hơn")
-    else
-        mp.set_property("ytdl-format", default_format)
-        mp.osd_message("YouTube: bản DASH mặc định")
-    end
+    mp.osd_message(premium and "YouTube: bản Premium 1080p (616) — tua chậm hơn"
+                            or "YouTube: bản DASH mặc định")
+    local path = mp.get_property("path")
     if not is_remote(path) then return end
-    local pos = mp.get_property_number("time-pos")
     local opts = {}
+    local pos = mp.get_property_number("time-pos")
     if pos then opts.start = string.format("%.3f", pos) end
     mp.command_native({ name = "loadfile", url = path, flags = "replace", options = opts })
 end
