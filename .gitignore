@@ -25,3 +25,6 @@ Thumbs.db
 # máy, không thuộc về repo cấu hình. Giữ dòng này để `git clean -xdf` trong
 # ~/.config/mpv không xoá mất bản cài.
 scripts/http-ytproxy/
+
+# Cookie trình duyệt xuất ra cho yt-dlp (chứa phiên đăng nhập)
+cookies.txt
