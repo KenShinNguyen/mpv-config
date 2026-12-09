@@ -157,8 +157,18 @@ end
 
 local function startcutting()
     local startpos, endpos = mp.get_property_number("ab-loop-a"), mp.get_property_number("ab-loop-b")
+    -- ab-loop-a/b trả về "no" khi chưa đặt, get_property_number thành nil.
+    -- Thiếu B thì timestamp(nil) sẽ lỗi Lua, nên kiểm tra đủ cả hai điểm.
     if startpos == nil then
-        info("Please set ab-loop")
+        info("Hãy đặt điểm bắt đầu A (phím l)")
+        return
+    end
+    if endpos == nil then
+        info("Hãy đặt điểm kết thúc B (phím l)")
+        return
+    end
+    if endpos <= startpos then
+        info("Điểm B phải nằm sau điểm A")
         return
     end
     info(string.format("Cut fragment: %s-%s", timestamp(startpos), timestamp(endpos)))
