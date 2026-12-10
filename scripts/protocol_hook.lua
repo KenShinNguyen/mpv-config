@@ -9,6 +9,7 @@
 --   3. ipc() ghi thang JSON vao named pipe, khong qua cmd.exe.
 --   4. piper() bo pipeline shell, dung yt-dlp -g roi spawn mpv bang argv.
 --   5. EA() chi chay app nam trong allowed_apps (mac dinh rong = tat).
+--   6. print() chi ghi o muc debug, khong in ra terminal moi lan mo file.
 --
 -- SHELL INJECTION -- vi sao phai doi:
 -- Script nay la handler cho scheme mpv://, tuc URL den THANG TU TRINH DUYET.
@@ -22,6 +23,9 @@
 
 local utils = require 'mp.utils'
 local msg = require 'mp.msg'
+-- Upstream print() rat nhieu dong go loi (cwd, proxy, bang options...) ra
+-- terminal moi lan mo file. Doi ve muc debug: xem lai bang --msg-level=protocol_hook=debug.
+local print = function(...) msg.debug(...) end
 local opts = require "mp.options"
 
 local options = {
