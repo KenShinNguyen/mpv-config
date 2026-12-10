@@ -607,7 +607,10 @@ mp.add_hook("on_load", 1, function()
     local playlist = false
     local pipe = false
     local hls = false
-    if osv == 'MacOS' then
+    -- macOS bo tien to "mpv://" cua link tu trinh duyet nen phai gan lai. Chi
+    -- gan khi chuoi khong phai URL co scheme (https://...) hay duong dan tuyet
+    -- doi: link/file mo tu terminal phai de mpv phat binh thuong.
+    if osv == 'MacOS' and not url:match('^%a[%w+.%-]*://') and url:sub(1, 1) ~= '/' then
         url = 'mpv://'..url
     end
     if (url:find("mpv://") ~= 1) then
