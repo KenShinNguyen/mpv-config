@@ -10,6 +10,8 @@
 --   4. piper() bo pipeline shell, dung yt-dlp -g roi spawn mpv bang argv.
 --   5. EA() chi chay app nam trong allowed_apps (mac dinh rong = tat).
 --   6. print() chi ghi o muc debug, khong in ra terminal moi lan mo file.
+--   7. Batch nhieu link (Handlers Helper) duoc kiem tra tung link, khong
+--      bi tu choi vi dau cach giua cac link; mpvy nhan ca batch.
 --
 -- SHELL INJECTION -- vi sao phai doi:
 -- Script nay la handler cho scheme mpv://, tuc URL den THANG TU TRINH DUYET.
@@ -712,11 +714,34 @@ mp.add_hook("on_load", 1, function()
         -- CHOT AN TOAN: `url` vua duoc giai base64 tu trang web, va tu day tro
         -- xuong no di vao moi ham spawn chuong trinh ngoai. Loc mot lan o day
         -- de moi nhanh dispatch phia sau deu duoc bao ve.
-        local ok2, why2 = safe_url(url, 'URL da giai ma')
-        if not ok2 then
-            reject(why2)
+        -- Handlers Helper gui ca mot batch (nhieu link noi bang dau cach) trong
+        -- mot payload, va moi nhanh ben duoi tu tach theo khoang trang. Kiem tra
+        -- ca chuoi thi dau cach giua cac link da du de tu choi moi batch, nen
+        -- kiem tra TUNG link roi noi lai bang mot dau cach. Trong batch, link
+        -- nao cung phai co scheme (https://, hls://...): mot "tu" le nhu
+        -- "calc.exe" hay "&&" khong phai link, va ca batch bi tu choi.
+        local links = {}
+        for link in url:gmatch('%S+') do
+            local ok2, why2 = safe_url(link, 'URL da giai ma')
+            if not ok2 then
+                reject(why2)
+                return
+            end
+            links[#links + 1] = link
+        end
+        if #links == 0 then
+            reject('URL da giai ma rong')
             return
         end
+        if #links > 1 then
+            for _, link in ipairs(links) do
+                if not link:match('^%a[%w+.-]*://') then
+                    reject('batch co phan tu khong phai URL: '..link)
+                    return
+                end
+            end
+        end
+        url = table.concat(links, ' ')
 
         if arr[4] then
             qs = parseqs(arr[4])
@@ -807,7 +832,12 @@ mp.add_hook("on_load", 1, function()
             end
             if ipcMode == false then
                 if pipe == true then
-                    piper(url, false, proxy, hls)
+                    -- piper() chi nhan mot URL: link dau phat ngay, cac link
+                    -- con lai cua batch xep vao playlist cua mpv nay.
+                    piper(links[1], false, proxy, hls)
+                    for i = 2, #links do
+                        mp.commandv('loadfile', links[i], 'append')
+                    end
                     return
                 end
                 if qs['geometry'] and nogeometry == false then
