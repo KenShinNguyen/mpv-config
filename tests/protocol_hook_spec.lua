@@ -105,7 +105,7 @@ end
 
 io.write('== URL that phai chay duoc, nguyen ven trong mot phan tu argv ==\n')
 local REAL = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s'
-for _, action in ipairs({ 'stream', 'ytdl', 'mpvy' }) do
+for _, action in ipairs({ 'stream', 'ytdl' }) do
     local spawned = dispatch(action, REAL)
     local intact = false
     for _, argv in ipairs(spawned) do
@@ -114,6 +114,14 @@ for _, action in ipairs({ 'stream', 'ytdl', 'mpvy' }) do
     check(action .. ': URL nguyen ven trong argv', intact, flat(spawned))
     check(action .. ': khong con lenh dang chuoi',
           not flat(spawned):find('<<STRING-COMMAND>>', 1, true), flat(spawned))
+end
+
+io.write('== mpvy + YouTube: phat trong tien trinh nay, khong spawn ==\n')
+do
+    local spawned = dispatch('mpvy', REAL)
+    check('mpvy: khong spawn chuong trinh ngoai', #spawned == 0, flat(spawned))
+    check('mpvy: stream-open-filename la URL nguyen ven',
+          stub.props['stream-open-filename'] == REAL, tostring(stub.props['stream-open-filename']))
 end
 
 io.write('== EA: app ngoai allowed_apps phai bi tu choi ==\n')
