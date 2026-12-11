@@ -286,7 +286,10 @@ end
 local unpack = unpack or table.unpack
 
 local function run(args)
-    msg.info('run: '..table.concat(args, ' '))
+    -- Muc info chi ghi ten chuong trinh: argv chua URL (co the la link da ky,
+    -- kem IP). Toan bo argv o muc debug (--msg-level=protocol_hook=debug).
+    msg.info('run: '..tostring(args[1]))
+    msg.debug('argv: '..table.concat(args, ' '))
     mp.commandv('run', unpack(args))
 end
 
@@ -466,7 +469,7 @@ local function gallery(url, referer)
     if (es < 0) or (urls == nil) or (urls == "") then
         msg.error("failed to get album list.")
     end
-    msg.info(urls)
+    msg.debug(urls)
     mp.commandv("loadlist", "memory://" .. urls)
 end
 
@@ -511,9 +514,13 @@ local function piper(url, mode, proxy, hls)
 
     -- Let mpv's ytdl_hook resolve the original URL with the configured selector,
     -- audio, HTTP headers and browser settings, just like normal playback.
+    -- Phat ngay trong tien trinh nay (hook nay chay truoc ytdl_hook), khong mo
+    -- mpv thu hai: o ban Windows cai thuong, thu muc cau hinh (%APPDATA%\mpv)
+    -- khong chua mpv.exe nen cwd..'/mpv.exe' khong ton tai.
     local host = (url:match('^https?://([^/:?#]+)') or ''):lower()
     if host == 'youtu.be' or host == 'youtube.com' or host:match('%.youtube%.com$') then
-        return mpv(url, nil, proxy)
+        mp.set_property('stream-open-filename', url)
+        return
     end
 
     local ytdlp = (osv == 'Windows') and (cwd..'/yt-dlp.exe') or 'yt-dlp'

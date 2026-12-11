@@ -86,11 +86,12 @@ check('ytdl/BASE64 -> chay yt-dlp voi URL that', found and #stub.rejected == 0,
 io.write('== YouTube mpvy: keep the original URL for the native mpv hook ==\n')
 for _, watch in ipairs({REAL, 'https://youtu.be/dQw4w9WgXcQ'}) do
     open('mpv://mpvy/' .. b64url(watch))
-    local argv = stub.spawned[1] or {}
-    check('mpvy starts mpv once: ' .. watch,
-          #stub.spawned == 1 and argv[1] == 'mpv'
-              and argv[#argv - 1] == '--' and argv[#argv] == watch
-              and #stub.rejected == 0, joined(stub.spawned))
+    -- Phat ngay trong tien trinh nay: khong spawn, stream-open-filename = URL
+    -- goc de ytdl_hook cua mpv xu ly.
+    check('mpvy plays in this mpv: ' .. watch,
+          #stub.spawned == 0 and stub.props['stream-open-filename'] == watch
+              and #stub.rejected == 0,
+          'spawned: ' .. joined(stub.spawned) .. ' sof: ' .. tostring(stub.props['stream-open-filename']))
 end
 
 -- An existing relative path wins even when it also looks like ACTION/BASE64.
