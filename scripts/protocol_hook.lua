@@ -65,6 +65,10 @@ end
 print(cwd)
 
 local function getOS()
+    local platform = mp.get_property('platform')
+    if platform == 'darwin' then return 'MacOS' end
+    if platform == 'windows' then return 'Windows' end
+    if platform == 'linux' then return 'Linux' end
     local BinaryFormat = package.cpath
     --print(BinaryFormat)
     if BinaryFormat:match("dll$") then
@@ -505,18 +509,21 @@ local function piper(url, mode, proxy, hls)
     print(proxy)
     local playlist = (hls == true)
 
+    -- Let mpv's ytdl_hook resolve the original URL with the configured selector,
+    -- audio, HTTP headers and browser settings, just like normal playback.
+    local host = (url:match('^https?://([^/:?#]+)') or ''):lower()
+    if host == 'youtu.be' or host == 'youtube.com' or host:match('%.youtube%.com$') then
+        return mpv(url, nil, proxy)
+    end
+
     local ytdlp = (osv == 'Windows') and (cwd..'/yt-dlp.exe') or 'yt-dlp'
 
-    -- Goi yt-dlp -g voi format chi dinh, tra ve danh sach URL truc tiep.
-    local function resolve(format)
+    -- Resolve other sites as before.
+    local function resolve()
         local args = {ytdlp}
         if proxy ~= false then
             args[#args + 1] = '--proxy'
             args[#args + 1] = proxy
-        end
-        if format then
-            args[#args + 1] = '-f'
-            args[#args + 1] = format
         end
         args[#args + 1] = '-g'
         args[#args + 1] = '--'
@@ -544,16 +551,8 @@ local function piper(url, mode, proxy, hls)
         return out
     end
 
-    local videourl, audiourl
-    if string.find(url, 'youtube.com', 1, true) then
-        videourl = resolve('bv[height^>=?1080][vcodec*=?avc1]')[1]
-        audiourl = resolve('ba')[1]
-    else
-        -- Khong chi dinh format: yt-dlp co the tra ve 1 dong (da gop) hoac 2
-        -- dong (video roi audio).
-        local urls = resolve(nil)
-        videourl, audiourl = urls[1], urls[2]
-    end
+    local urls = resolve()
+    local videourl, audiourl = urls[1], urls[2]
 
     if not videourl then
         reject('yt-dlp khong tra ve URL nao dung duoc cho '..url)
@@ -597,6 +596,23 @@ if ipcMode == true then
     end
 end
 
+-- macOS can pass ACTION/BASE64 without a scheme. Do not interpret files
+-- in the working directory as browser links, even if their names overlap.
+local stripped_actions = {
+    play=true, stream=true, ytdl=true, ytdla=true, mg=true, mpv69=true,
+    ls69=true, mpva=true, mpvp=true, list=true, mpvi=true, mpvy=true,
+}
+local function stripped_mpv_link(path)
+    local action, rest = path:match('^([%w_-]+)/(.+)$')
+    if not action then return false end
+    local payload, query = rest:match('^([^/]+)/(%?.*)$')
+    payload = payload or rest
+    if not payload:match('^[%w_-]+=*$') then return false end
+    local params = query and parseqs(query)
+    if not stripped_actions[action] and not (params and params.app) then return false end
+    return not utils.file_info(path)
+end
+
 local hook_count = 0
 
 mp.add_hook("on_load", 1, function()
@@ -614,7 +630,7 @@ mp.add_hook("on_load", 1, function()
     -- macOS bo tien to "mpv://" cua link tu trinh duyet nen phai gan lai. Chi
     -- gan khi chuoi khong phai URL co scheme (https://...) hay duong dan tuyet
     -- doi: link/file mo tu terminal phai de mpv phat binh thuong.
-    if osv == 'MacOS' and not url:match('^%a[%w+.%-]*://') and url:sub(1, 1) ~= '/' then
+    if osv == 'MacOS' and stripped_mpv_link(url) then
         url = 'mpv://'..url
     end
     if (url:find("mpv://") ~= 1) then
@@ -634,6 +650,10 @@ mp.add_hook("on_load", 1, function()
 
     local arr = split(url, '/')
     if arr[1] == 'mpv:' then
+        if not arr[3] then
+            reject('mpv:// thieu action hoac payload')
+            return
+        end
         url = atobUrl(arr[3])
         if (url:find("data:") == 1) then
             url = atobUrl(split(url, ',')[2])
