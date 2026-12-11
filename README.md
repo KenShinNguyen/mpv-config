@@ -118,29 +118,16 @@ ffmpeg: https: Will reconnect at 10485760 ... 403 Forbidden
 mkv: EOF reached                           ← video chạy hết chunk 10MB rồi đứng
 ```
 
-Tìm trong log chuỗi `&c=` của URL và `__yt_dlp_client`. Nếu là `ANDROID_VR` /
-`android_vr`, yt-dlp đã phải fallback sang client dự phòng (client duy nhất
-không cần PO token) nhưng `http_headers` nó khai báo vẫn là User-Agent Chrome.
-YouTube đối chiếu chéo và chặn — video qua được chunk đầu rồi 403, audio 403
-ngay.
+Không thể xác định nguyên nhân của 403 chỉ từ trình duyệt đang dùng hoặc tên client.
+Thử cùng một URL với `yt-dlp --ignore-config -F "<URL>"` để xem định dạng mà
+yt-dlp nhìn thấy; lệnh này chỉ liệt kê định dạng, không kiểm tra được việc tải
+các đoạn media. So sánh với log của `mpv -v "<URL>"` để phân biệt lỗi đọc cookie,
+lỗi trích xuất và lỗi tải đoạn media. Không chia sẻ cookie hay URL media có chữ ký.
 
-Tách lỗi ra khỏi mpv bằng cách tải trực tiếp đúng format đó:
-
-```sh
-yt-dlp -f 251 -o test.webm "<URL>"    # thấy % chạy vài giây là đủ, Ctrl+C rồi xoá
-```
-
-(Đừng dùng `-o NUL` trên Windows — yt-dlp hiểu `NUL` thành thư mục và báo lỗi
-đường dẫn trước khi kịp tải, không nói lên điều gì.)
-
-- Cũng 403 → lỗi thuộc về yt-dlp/YouTube, mpv vô can. Xử lý theo thứ tự:
-  1. `yt-dlp -U` (hoặc `pip install -U yt-dlp`). YouTube đổi cơ chế liên tục,
-     bản cũ vài tuần là đủ để hỏng.
-  2. Cài PO token provider để yt-dlp dùng lại được client `web`:
-     [bgutil-ytdlp-pot-provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider).
-  3. Cho yt-dlp mượn cookie trình duyệt — thêm vào `ytdl-raw-options` trong
-     `mpv.conf`: `cookies-from-browser=chrome`.
-- Tải được bình thường → lỗi ở header mpv gửi đi, không phải ở yt-dlp.
+Windows giữ mặc định lấy cookie từ Firefox. macOS/Linux không bắt buộc phải có
+Brave để xem video công khai. Với video cần tài khoản và Brave đã có phiên
+đăng nhập, chạy riêng `mpv --profile=youtube-brave "<URL>"`. Không đưa
+cookie hoặc đường dẫn profile cá nhân vào repo.
 
 **Nguyên nhân 2 — script proxy tự thêm (VD `http-ytproxy`).** Nếu log có:
 
