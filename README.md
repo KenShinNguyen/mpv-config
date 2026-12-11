@@ -164,6 +164,25 @@ chương trình để mở link. Tính năng này **mặc định tắt**; muố
 cụ thể trong `allowed_apps` ở
 [`script-opts/protocol_hook.conf`](script-opts/protocol_hook.conf).
 
+## Dùng với Handlers Helper (Firefox)
+
+[Handlers Helper](https://github.com/KenShinNguyen/FirefoxTweaksVN/blob/main/userscript/Handlers%20Helper.md)
+là userscript gửi link sang `protocol_hook` bằng kéo thả. Có bản riêng cho macOS (gom link bằng
+⌥ Option + click). Nó có thể gửi cả một batch nhiều link trong một lần, nối bằng dấu cách;
+`protocol_hook` kiểm tra **từng** link, và một phần tử không phải URL làm hỏng cả batch.
+
+Trên macOS, link `mpv://` đi vào mpv.app, nên phải đưa app vào Applications và mở một lần:
+
+```sh
+ln -sfn "$(brew --prefix)/opt/mpv/mpv.app" /Applications/mpv.app
+open -a mpv
+```
+
+`http-ytproxy` chỉ tham gia khi mpv tự phát link YouTube (action `play`/`mpvy`, hướng `mpv`/`pipe`
+của userscript). `stream` và `ytdl` chạy streamlink/yt-dlp riêng nên không qua proxy, còn
+`proxy=` trong `protocol_hook.conf` hoặc action `mpv69`/`ls69` đặt proxy khác nên
+`http-ytproxy` tự đứng ngoài.
+
 ## Scripts and Shaders Credits
 
 - [mpv-player/autocrop](https://github.com/mpv-player/mpv/blob/master/TOOLS/lua/autocrop.lua)

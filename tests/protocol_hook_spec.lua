@@ -129,5 +129,41 @@ local spawned = dispatch('play', REAL, '?app=' .. b64url('calc.exe'))
 check('app tuy y bi chan khi allowed_apps rong',
       not flat(spawned):find('calc.exe', 1, true), flat(spawned))
 
+io.write('== Batch tu Handlers Helper: nhieu link noi bang dau cach ==\n')
+-- Handlers Helper gom nhieu link (giu chuot phai / Option+click) roi gui ca
+-- batch trong MOT payload, noi bang dau cach, kem referer. Truoc day ca batch
+-- bi tu choi vi dau cach nam trong URL_FORBIDDEN.
+local A, B2 = 'https://www.youtube.com/watch?v=aaaaaaaaaaa', 'https://www.youtube.com/watch?v=bbbbbbbbbbb'
+local REF = '?referer=' .. b64url('https://www.youtube.com/') .. '&hls=1'
+for _, action in ipairs({ 'stream', 'ytdl' }) do
+    local spawned = dispatch(action, A .. ' ' .. B2, REF)
+    local seen = {}
+    for _, argv in ipairs(spawned) do
+        for _, a in ipairs(argv) do seen[a] = true end
+    end
+    check(action .. ': batch khong bi tu choi', #stub.rejected == 0, table.concat(stub.rejected, ' | '))
+    check(action .. ': moi link mot lenh rieng', #spawned == 2 and seen[A] and seen[B2], flat(spawned))
+end
+do
+    local loaded = {}
+    local orig = stub.mp.commandv
+    stub.mp.commandv = function(...)
+        local a = {...}
+        if a[1] == 'loadfile' then loaded[#loaded + 1] = a[2] .. ' ' .. tostring(a[3]) end
+        return orig(...)
+    end
+    local spawned = dispatch('mpvy', A .. ' ' .. B2, REF)
+    stub.mp.commandv = orig
+    check('mpvy batch: link dau phat trong tien trinh nay',
+          #spawned == 0 and stub.props['stream-open-filename'] == A, tostring(stub.props['stream-open-filename']))
+    check('mpvy batch: link sau xep vao playlist',
+          loaded[1] == B2 .. ' append', table.concat(loaded, ' | '))
+end
+for _, bad in ipairs({ A .. ' calc.exe', A .. ' -o/tmp/x', A .. ' https://x/"y' }) do
+    local spawned = dispatch('ytdl', bad)
+    check('batch co phan tu xau bi tu choi ca batch: ' .. bad,
+          #spawned == 0 and #stub.rejected > 0, flat(spawned))
+end
+
 io.write(string.format('\nprotocol_hook_spec: %d pass, %d fail\n', pass, fail))
 os.exit(fail == 0 and 0 or 1)

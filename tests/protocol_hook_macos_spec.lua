@@ -106,5 +106,18 @@ check('relative media has priority over a stripped protocol URL',
       #stub.spawned == 0 and #stub.rejected == 0, joined(stub.spawned))
 require('mp.utils').file_info = original_info
 
+io.write('== Batch tu Handlers Helper (macOS) sau khi bi bo tien to ==\n')
+do
+    local A, B = 'https://www.youtube.com/watch?v=aaaaaaaaaaa', 'https://www.twitch.tv/somechannel'
+    open('stream/' .. b64url(A .. ' ' .. B) .. '/?referer=' .. b64url('https://www.youtube.com/'))
+    local seen = {}
+    for _, argv in ipairs(stub.spawned) do
+        for _, a in ipairs(argv) do seen[a] = true end
+    end
+    check('stream/BASE64(batch)/?referer -> moi link mot streamlink',
+          #stub.rejected == 0 and #stub.spawned == 2 and seen[A] and seen[B],
+          'rejected: ' .. joined(stub.rejected) .. ' spawned: ' .. joined(stub.spawned))
+end
+
 io.write(string.format('\nprotocol_hook_macos_spec: %d pass, %d fail\n', pass, fail))
 os.exit(fail == 0 and 0 or 1)
