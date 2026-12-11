@@ -80,5 +80,15 @@ end
 check('ytdl/BASE64 -> chay yt-dlp voi URL that', found and #stub.rejected == 0,
       'rejected: ' .. joined(stub.rejected) .. ' spawned: ' .. joined(stub.spawned))
 
+io.write('== YouTube mpvy: keep the original URL for the native mpv hook ==\n')
+for _, watch in ipairs({REAL, 'https://youtu.be/dQw4w9WgXcQ'}) do
+    open('mpv://mpvy/' .. b64url(watch))
+    local argv = stub.spawned[1] or {}
+    check('mpvy starts mpv once: ' .. watch,
+          #stub.spawned == 1 and argv[1] == 'mpv'
+              and argv[#argv - 1] == '--' and argv[#argv] == watch
+              and #stub.rejected == 0, joined(stub.spawned))
+end
+
 io.write(string.format('\nprotocol_hook_macos_spec: %d pass, %d fail\n', pass, fail))
 os.exit(fail == 0 and 0 or 1)

@@ -505,18 +505,21 @@ local function piper(url, mode, proxy, hls)
     print(proxy)
     local playlist = (hls == true)
 
+    -- Let mpv's ytdl_hook resolve the original URL with the configured selector,
+    -- audio, HTTP headers and browser settings, just like normal playback.
+    local host = (url:match('^https?://([^/:?#]+)') or ''):lower()
+    if host == 'youtu.be' or host == 'youtube.com' or host:match('%.youtube%.com$') then
+        return mpv(url, nil, proxy)
+    end
+
     local ytdlp = (osv == 'Windows') and (cwd..'/yt-dlp.exe') or 'yt-dlp'
 
-    -- Goi yt-dlp -g voi format chi dinh, tra ve danh sach URL truc tiep.
-    local function resolve(format)
+    -- Resolve other sites as before.
+    local function resolve()
         local args = {ytdlp}
         if proxy ~= false then
             args[#args + 1] = '--proxy'
             args[#args + 1] = proxy
-        end
-        if format then
-            args[#args + 1] = '-f'
-            args[#args + 1] = format
         end
         args[#args + 1] = '-g'
         args[#args + 1] = '--'
@@ -544,16 +547,8 @@ local function piper(url, mode, proxy, hls)
         return out
     end
 
-    local videourl, audiourl
-    if string.find(url, 'youtube.com', 1, true) then
-        videourl = resolve('bv[height^>=?1080][vcodec*=?avc1]')[1]
-        audiourl = resolve('ba')[1]
-    else
-        -- Khong chi dinh format: yt-dlp co the tra ve 1 dong (da gop) hoac 2
-        -- dong (video roi audio).
-        local urls = resolve(nil)
-        videourl, audiourl = urls[1], urls[2]
-    end
+    local urls = resolve()
+    local videourl, audiourl = urls[1], urls[2]
 
     if not videourl then
         reject('yt-dlp khong tra ve URL nao dung duoc cho '..url)
