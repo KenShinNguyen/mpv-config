@@ -64,6 +64,9 @@ for _, u in ipairs({
     'https://www.youtube.com/watch?v=7iEjie-uyUc',
     'http://example.com/video.mp4',
     '/Users/mac/Movies/phim.mkv',
+    'phim.mkv',
+    './phim.mkv',
+    'Movies/phim.mkv',
 }) do
     open(u)
     check(u, #stub.rejected == 0 and #stub.spawned == 0,
@@ -89,6 +92,18 @@ for _, watch in ipairs({REAL, 'https://youtu.be/dQw4w9WgXcQ'}) do
               and argv[#argv - 1] == '--' and argv[#argv] == watch
               and #stub.rejected == 0, joined(stub.spawned))
 end
+
+-- An existing relative path wins even when it also looks like ACTION/BASE64.
+local collision = 'ytdl/' .. b64url(REAL)
+local original_info = require('mp.utils').file_info
+require('mp.utils').file_info = function(path)
+    if path == collision then return {is_file=true} end
+    return original_info(path)
+end
+open(collision)
+check('relative media has priority over a stripped protocol URL',
+      #stub.spawned == 0 and #stub.rejected == 0, joined(stub.spawned))
+require('mp.utils').file_info = original_info
 
 io.write(string.format('\nprotocol_hook_macos_spec: %d pass, %d fail\n', pass, fail))
 os.exit(fail == 0 and 0 or 1)

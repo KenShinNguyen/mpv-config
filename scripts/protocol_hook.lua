@@ -65,6 +65,10 @@ end
 print(cwd)
 
 local function getOS()
+    local platform = mp.get_property('platform')
+    if platform == 'darwin' then return 'MacOS' end
+    if platform == 'windows' then return 'Windows' end
+    if platform == 'linux' then return 'Linux' end
     local BinaryFormat = package.cpath
     --print(BinaryFormat)
     if BinaryFormat:match("dll$") then
@@ -592,6 +596,23 @@ if ipcMode == true then
     end
 end
 
+-- macOS can pass ACTION/BASE64 without a scheme. Do not interpret files
+-- in the working directory as browser links, even if their names overlap.
+local stripped_actions = {
+    play=true, stream=true, ytdl=true, ytdla=true, mg=true, mpv69=true,
+    ls69=true, mpva=true, mpvp=true, list=true, mpvi=true, mpvy=true,
+}
+local function stripped_mpv_link(path)
+    local action, rest = path:match('^([%w_-]+)/(.+)$')
+    if not action then return false end
+    local payload, query = rest:match('^([^/]+)/(%?.*)$')
+    payload = payload or rest
+    if not payload:match('^[%w_-]+=*$') then return false end
+    local params = query and parseqs(query)
+    if not stripped_actions[action] and not (params and params.app) then return false end
+    return not utils.file_info(path)
+end
+
 local hook_count = 0
 
 mp.add_hook("on_load", 1, function()
@@ -609,7 +630,7 @@ mp.add_hook("on_load", 1, function()
     -- macOS bo tien to "mpv://" cua link tu trinh duyet nen phai gan lai. Chi
     -- gan khi chuoi khong phai URL co scheme (https://...) hay duong dan tuyet
     -- doi: link/file mo tu terminal phai de mpv phat binh thuong.
-    if osv == 'MacOS' and not url:match('^%a[%w+.%-]*://') and url:sub(1, 1) ~= '/' then
+    if osv == 'MacOS' and stripped_mpv_link(url) then
         url = 'mpv://'..url
     end
     if (url:find("mpv://") ~= 1) then
@@ -629,6 +650,10 @@ mp.add_hook("on_load", 1, function()
 
     local arr = split(url, '/')
     if arr[1] == 'mpv:' then
+        if not arr[3] then
+            reject('mpv:// thieu action hoac payload')
+            return
+        end
         url = atobUrl(arr[3])
         if (url:find("data:") == 1) then
             url = atobUrl(split(url, ',')[2])
