@@ -84,19 +84,70 @@ local function getOS()
     end
 end
 
-local function exedir()
-    --local path1 = debug.getinfo(1).source
-    local path = mp.command_native({'expand-path', '~~home/'})
-    print(path)
-    path = path:gsub('/portable_config.*', '')
-    print(path)
-    return path
+local osv = getOS()
+
+-- THU MUC: ban cu doan thu muc chua mpv.exe bang cach cat '/portable_config'
+-- khoi thu muc cau hinh. Chi dung voi ban portable; ban Windows cai thuong de
+-- cau hinh o %APPDATA%\mpv, noi khong co mpv.exe, yt-dlp.exe hay streamlink.
+local function expand(path)
+    local r = mp.command_native({'expand-path', path})
+    if type(r) ~= 'string' or r == '' or r:find('^~~') then return nil end
+    return (r:gsub('[/\\]+$', ''))
 end
 
-local osv = getOS()
-if cwd == '' then
-    cwd = exedir()
-    print(cwd)
+local config_dir = expand('~~home/') or ''
+local portable = config_dir:find('[/\\]portable_config$') ~= nil
+local user_cwd = cwd ~= ''
+if not user_cwd then
+    if osv == 'Windows' then
+        -- ~~exe_dir/: thu muc chua mpv.exe (chi co tren Windows).
+        cwd = expand('~~exe_dir/') or config_dir:gsub('[/\\]portable_config$', '')
+    else
+        cwd = config_dir
+    end
+end
+print(cwd)
+
+local function is_file(path)
+    local info = utils.file_info(path)
+    return info ~= nil and info.is_file == true
+end
+
+-- Chuong trinh ngoai. Windows: <cwd>/<rel> neu co (ban portable de san
+-- yt-dlp.exe, curl.exe, streamlink canh mpv.exe); khong co thi dung ten tran
+-- de Windows tim trong PATH. He dieu hanh khac: luon tim trong PATH.
+local function tool(rel, name)
+    if osv == 'Windows' and is_file(cwd..'/'..rel) then
+        return cwd..'/'..rel
+    end
+    return name
+end
+
+-- streamlink.conf: canh mpv.exe (ban portable cu) hoac trong thu muc cau hinh.
+local function streamlink_conf()
+    for _, dir in ipairs({cwd, config_dir}) do
+        if dir ~= '' and is_file(dir..'/streamlink.conf') then
+            return dir..'/streamlink.conf'
+        end
+    end
+    return nil
+end
+
+-- Noi yt-dlp luu file (nhanh ytdl): cwd= neu nguoi dung dat, thu muc ban
+-- portable nhu truoc; ban cai thuong thi Downloads (thu muc mpv.exe co the la
+-- Program Files, khong ghi duoc).
+local function download_dir()
+    if user_cwd or portable then return cwd end
+    local home = os.getenv('USERPROFILE')
+    if home and home ~= '' then return home..'/Downloads' end
+    return nil
+end
+
+-- File tam (playlist IPTV): thu muc tam cua he dieu hanh, de khong ghi vao
+-- Program Files hay vao repo cau hinh.
+local function temp_file(name)
+    local dir = os.getenv('TEMP') or os.getenv('TMPDIR') or '/tmp'
+    return (dir:gsub('[/\\]+$', ''))..'/'..name
 end
 
 --[[function getOS(cmd, raw)
@@ -305,14 +356,13 @@ end
 local function livestreamer(url, referer, proxy, hls)
     print('Streamlink: '..url)
     local args = {}
-    if osv == 'Windows' then
-        args[#args + 1] = cwd..'/streamlink/bin/streamlink.exe'
-    else
-        args[#args + 1] = 'streamlink'
-    end
+    args[#args + 1] = tool('streamlink/bin/streamlink.exe', 'streamlink')
     args[#args + 1] = url
     args[#args + 1] = stream_quality
-    args[#args + 1] = '--config='..cwd..'/streamlink.conf'
+    local conf = streamlink_conf()
+    if conf then
+        args[#args + 1] = '--config='..conf
+    end
     if (hls == true) then
         args[#args + 1] = '--player-args=--demuxer-lavf-format=mpegts'
     end
@@ -345,18 +395,10 @@ local function iptv(url, referer, proxy, hls)
     local domain = getDomain(url)
     print(domain)
     print(dump(split(url, '/')))
-    if osv == 'Windows' then
-        -- Khong duoc co khoang trang cuoi: day la phan tu argv[0], di thang
-        -- vao execvp/CreateProcess chu khong qua shell de duoc cat bo.
-        curlpath = cwd..'/curl.exe'
-    else
-        curlpath = 'curl'
-    end
-    if osv == 'Windows' then
-        mpvpath = cwd..'/mpv.exe'
-    else
-        mpvpath = 'mpv'
-    end
+    -- Khong duoc co khoang trang cuoi: day la phan tu argv[0], di thang
+    -- vao execvp/CreateProcess chu khong qua shell de duoc cat bo.
+    curlpath = tool('curl.exe', 'curl')
+    mpvpath = tool('mpv.exe', 'mpv')
 
 	local args = {curlpath, url, "-L", '-s'}
     print(dump(args))
@@ -376,7 +418,8 @@ local function iptv(url, referer, proxy, hls)
         end
         --stdout = string.gsub(stdout, '/hls/', 'https://'..domain..'/hls/')
         print(stdout)
-        f = io.open(cwd..'/dummy.m3u8', 'w')
+        local dummy = temp_file('mpv-protocol-hook.m3u8')
+        f = io.open(dummy, 'w')
         f:write(stdout)
         f:close()
 
@@ -384,9 +427,9 @@ local function iptv(url, referer, proxy, hls)
             mp.commandv('set', 'ytdl', 'no')
             mp.commandv('set', 'prefetch-playlist', 'yes')
             mp.commandv('set', 'demuxer-lavf-format', 'mpegts')
-            mp.commandv('loadlist', cwd..'/dummy.m3u8')
+            mp.commandv('loadlist', dummy)
         else
-            mp.commandv('loadfile', cwd..'/dummy.m3u8')
+            mp.commandv('loadfile', dummy)
         end
 	end
 
@@ -401,11 +444,7 @@ end
 local function mpv(url, referer, proxy, command)
     print('MPV: '..url)
     local args = {}
-    if osv == 'Windows' then
-        args[#args + 1] = cwd..'/mpv.exe'
-    else
-        args[#args + 1] = 'mpv'
-    end
+    args[#args + 1] = tool('mpv.exe', 'mpv')
     if proxy ~= false then
         args[#args + 1] = '--http-proxy='..proxy..'/'
     end
@@ -437,12 +476,15 @@ local function ytdl(url, referer, mode)
     print('YTDL: '..url)
     local args = {}
     if osv == 'Windows' then
-        args[#args + 1] = cwd..'/yt-dlp.exe'
+        args[#args + 1] = tool('yt-dlp.exe', 'yt-dlp')
         -- Ban cu dung 'cmd /c cd /d <cwd> && start yt-dlp.exe' chi de (a) luu
         -- vao <cwd> va (b) chay nen. '-P' lo viec (a) ma khong can shell, con
         -- (b) thi 'run' cua mpv von da bat dong bo nen khong can 'start'.
-        args[#args + 1] = '-P'
-        args[#args + 1] = cwd
+        local dir = download_dir()
+        if dir then
+            args[#args + 1] = '-P'
+            args[#args + 1] = dir
+        end
     else
         -- Tren Linux ban cu khong doi thu muc, giu nguyen de khong thay doi
         -- noi file duoc tai ve.
@@ -516,14 +558,14 @@ local function piper(url, mode, proxy, hls)
     -- audio, HTTP headers and browser settings, just like normal playback.
     -- Phat ngay trong tien trinh nay (hook nay chay truoc ytdl_hook), khong mo
     -- mpv thu hai: o ban Windows cai thuong, thu muc cau hinh (%APPDATA%\mpv)
-    -- khong chua mpv.exe nen cwd..'/mpv.exe' khong ton tai.
+    -- khong chua mpv.exe.
     local host = (url:match('^https?://([^/:?#]+)') or ''):lower()
     if host == 'youtu.be' or host == 'youtube.com' or host:match('%.youtube%.com$') then
         mp.set_property('stream-open-filename', url)
         return
     end
 
-    local ytdlp = (osv == 'Windows') and (cwd..'/yt-dlp.exe') or 'yt-dlp'
+    local ytdlp = tool('yt-dlp.exe', 'yt-dlp')
 
     -- Resolve other sites as before.
     local function resolve()
@@ -567,7 +609,7 @@ local function piper(url, mode, proxy, hls)
     end
 
     local args = {}
-    args[#args + 1] = (osv == 'Windows') and (cwd..'/mpv.exe') or 'mpv'
+    args[#args + 1] = tool('mpv.exe', 'mpv')
     if audiourl then
         args[#args + 1] = '--audio-file='..audiourl
     end
