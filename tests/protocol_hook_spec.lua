@@ -146,14 +146,13 @@ for _, action in ipairs({ 'stream', 'ytdl' }) do
 end
 do
     local loaded = {}
-    local orig = stub.mp.commandv
-    stub.mp.commandv = function(...)
-        local a = {...}
+    local orig = stub.mp.command_native
+    stub.mp.command_native = function(a)
         if a[1] == 'loadfile' then loaded[#loaded + 1] = a[2] .. ' ' .. tostring(a[3]) end
-        return orig(...)
+        return orig(a)
     end
     local spawned = dispatch('mpvy', A .. ' ' .. B2, REF)
-    stub.mp.commandv = orig
+    stub.mp.command_native = orig
     check('mpvy batch: link dau phat trong tien trinh nay',
           #spawned == 0 and stub.props['stream-open-filename'] == A, tostring(stub.props['stream-open-filename']))
     check('mpvy batch: link sau xep vao playlist',
@@ -163,6 +162,98 @@ for _, bad in ipairs({ A .. ' calc.exe', A .. ' -o/tmp/x', A .. ' https://x/"y' 
     local spawned = dispatch('ytdl', bad)
     check('batch co phan tu xau bi tu choi ca batch: ' .. bad,
           #spawned == 0 and #stub.rejected > 0, flat(spawned))
+end
+
+io.write('== Options belong to one item, never to the player ==\n')
+do
+    local mp = stub.mp
+    local real_native, real_cmd, real_register = mp.command_native, mp.commandv, mp.register_event
+    local queued, global_writes, callbacks = {}, {}, 0
+    mp.command_native = function(a)
+        if a[1] == 'loadfile' then queued[#queued+1] = a; return {} end
+        return real_native(a)
+    end
+    mp.commandv = function(name, ...)
+        if name == 'set' then global_writes[#global_writes+1] = (...) end
+        return real_cmd(name, ...)
+    end
+    mp.register_event = function(event)
+        if event == 'file-loaded' then callbacks = callbacks + 1 end
+    end
+    local function clear_local()
+        -- mpv restores file-local values when the current item ends.
+        for k in pairs(stub.props) do
+            if k:match('^file%-local%-options/') then stub.props[k] = nil end
+        end
+    end
+    clear_local()
+    stub.props['ytdl-raw-options'] = { ['format-sort']='res,fps,br' }
+    local subs = 'https://example.org/vi.srt'
+    local q = REF .. '&start=12&subs=' .. b64url(subs)
+    dispatch('mpv69', A .. ' ' .. B2, q)
+    local a = queued[1] or {}
+    local opts = a[5] or {}
+    check('proxy confined to queued item', a[4] == -1 and
+          opts['http-proxy'] == 'http://127.0.0.1:9966/' and
+          opts['ytdl-raw-options-append'] == 'proxy=http://127.0.0.1:9966')
+    check('first item redirected, proxy not applied globally', stub.props['stream-open-filename'] == A
+          and (stub.props['file-local-options/ytdl-raw-options'] or {}).proxy == 'http://127.0.0.1:9966')
+    check('queued item inherits only shared options', opts.referrer == 'https://www.youtube.com/'
+          and opts['sub-files-append'] == nil and opts.start == nil and a[2] == B2)
+    check('no global options after proxy action', #global_writes == 0 and
+          stub.props['http-proxy'] == nil and stub.props['ytdl-raw-options'].proxy == nil)
+    clear_local()
+    dispatch('mpvy', A .. ' ' .. B2, q)
+    local next_opts = (queued[2] or {})[5] or {}
+    check('mpvy first item has local options',
+          stub.props['file-local-options/referrer'] == 'https://www.youtube.com/' and
+          stub.props['file-local-options/start'] == '12' and
+          (stub.props['file-local-options/sub-files'] or {})[1] == subs)
+    check('mpvy next item: no stale proxy, subtitle or start',
+          next_opts.referrer == 'https://www.youtube.com/' and next_opts['http-proxy'] == nil
+          and next_opts.start == nil and next_opts['sub-files-append'] == nil)
+    clear_local()
+    dispatch('mpva', A)
+    check('audio-only applies to target item', stub.props['file-local-options/vid'] == 'no')
+    clear_local()
+    dispatch('stream', A)
+    check('stream inherits no forced local proxy',
+          not flat(stub.spawned):find('127.0.0.1:9966', 1, true), flat(stub.spawned))
+    stub.props['stream-open-filename'] = 'local-file.mp4'
+    stub.hook()
+    check('no sticky state on local file', #global_writes == 0 and callbacks == 0
+          and not stub.props['file-local-options/referrer'] and not stub.props['file-local-options/start']
+          and stub.props['ytdl-raw-options']['format-sort'] == 'res,fps,br')
+    mp.command_native, mp.commandv, mp.register_event = real_native, real_cmd, real_register
+end
+
+io.write('== Logs do not echo request parameters or external stderr ==\n')
+do
+    local mp, captured = stub.mp, {}
+    local original, native = {}, mp.command_native
+    local marker = 'sample-query-marker'
+    local url = 'https://example.org/media?test=' .. marker
+    for _, level in ipairs({'error', 'warn', 'info', 'debug'}) do
+        original[level] = mp.msg[level]
+        mp.msg[level] = function(line) captured[#captured + 1] = tostring(line) end
+    end
+    mp.command_native = function(request)
+        if request.name == 'subprocess' then
+            return {status=7, stderr='cannot resolve '..url, stdout=''}
+        end
+        return native(request)
+    end
+    dispatch('mpvy', url)
+    local errors = table.concat(captured, '|')
+    check('generic error still reports failure status', errors:find('7', 1, true) ~= nil)
+    check('external failure omits URL and stderr', not errors:find(marker, 1, true))
+    captured = {}
+    dispatch('stream', url)
+    dispatch('stream', A .. ' ' .. marker)
+    check('success and batch rejection omit URL and raw data',
+          not table.concat(captured, '|'):find(marker, 1, true))
+    mp.command_native = native
+    for level, fn in pairs(original) do mp.msg[level] = fn end
 end
 
 io.write(string.format('\nprotocol_hook_spec: %d pass, %d fail\n', pass, fail))

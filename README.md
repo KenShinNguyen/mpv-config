@@ -122,7 +122,10 @@ Không thể xác định nguyên nhân của 403 chỉ từ trình duyệt đan
 Thử cùng một URL với `yt-dlp --ignore-config -F "<URL>"` để xem định dạng mà
 yt-dlp nhìn thấy; lệnh này chỉ liệt kê định dạng, không kiểm tra được việc tải
 các đoạn media. So sánh với log của `mpv -v "<URL>"` để phân biệt lỗi đọc cookie,
-lỗi trích xuất và lỗi tải đoạn media. Không chia sẻ cookie hay URL media có chữ ký.
+lỗi trích xuất và lỗi tải đoạn media. `protocol_hook` không ghi nội dung URL, đối số
+hay stderr của yt-dlp vào log của script, nhưng mpv, FFmpeg hoặc script khác vẫn
+có thể ghi chúng. Chỉ chia sẻ vài dòng liên quan sau khi che cookie, URL media
+có chữ ký và đường dẫn hồ sơ cá nhân.
 
 Windows giữ mặc định lấy cookie từ Firefox. macOS/Linux không bắt buộc phải có
 Brave để xem video công khai. Với video cần tài khoản và Brave đã có phiên
