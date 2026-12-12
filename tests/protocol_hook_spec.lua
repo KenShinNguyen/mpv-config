@@ -227,5 +227,34 @@ do
     mp.command_native, mp.commandv, mp.register_event = real_native, real_cmd, real_register
 end
 
+io.write('== Logs do not echo request parameters or external stderr ==\n')
+do
+    local mp, captured = stub.mp, {}
+    local original, native = {}, mp.command_native
+    local marker = 'sample-query-marker'
+    local url = 'https://example.org/media?test=' .. marker
+    for _, level in ipairs({'error', 'warn', 'info', 'debug'}) do
+        original[level] = mp.msg[level]
+        mp.msg[level] = function(line) captured[#captured + 1] = tostring(line) end
+    end
+    mp.command_native = function(request)
+        if request.name == 'subprocess' then
+            return {status=7, stderr='cannot resolve '..url, stdout=''}
+        end
+        return native(request)
+    end
+    dispatch('mpvy', url)
+    local errors = table.concat(captured, '|')
+    check('generic error still reports failure status', errors:find('7', 1, true) ~= nil)
+    check('external failure omits URL and stderr', not errors:find(marker, 1, true))
+    captured = {}
+    dispatch('stream', url)
+    dispatch('stream', A .. ' ' .. marker)
+    check('success and batch rejection omit URL and raw data',
+          not table.concat(captured, '|'):find(marker, 1, true))
+    mp.command_native = native
+    for level, fn in pairs(original) do mp.msg[level] = fn end
+end
+
 io.write(string.format('\nprotocol_hook_spec: %d pass, %d fail\n', pass, fail))
 os.exit(fail == 0 and 0 or 1)

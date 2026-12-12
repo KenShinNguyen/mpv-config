@@ -9,7 +9,7 @@
 --   3. ipc() ghi thang JSON vao named pipe, khong qua cmd.exe.
 --   4. piper() bo pipeline shell, dung yt-dlp -g roi spawn mpv bang argv.
 --   5. EA() chi chay app nam trong allowed_apps (mac dinh rong = tat).
---   6. print() chi ghi o muc debug, khong in ra terminal moi lan mo file.
+--   6. Khong ghi URL, argv hay stderr cua chuong trinh ngoai vao log.
 --   7. Batch nhieu link (Handlers Helper) duoc kiem tra tung link, khong
 --      bi tu choi vi dau cach giua cac link; mpvy nhan ca batch.
 --
@@ -25,9 +25,6 @@
 
 local utils = require 'mp.utils'
 local msg = require 'mp.msg'
--- Upstream print() rat nhieu dong go loi (cwd, proxy, bang options...) ra
--- terminal moi lan mo file. Doi ve muc debug: xem lai bang --msg-level=protocol_hook=debug.
-local print = function(...) msg.debug(...) end
 local opts = require "mp.options"
 
 local options = {
@@ -59,7 +56,6 @@ for app in options.allowed_apps:gmatch('[^,]+') do
     allowed_apps[app:match('^%s*(.-)%s*$')] = true
 end
 
-print(cwd)
 
 local function getOS()
     local platform = mp.get_property('platform')
@@ -103,7 +99,6 @@ if not user_cwd then
         cwd = config_dir
     end
 end
-print(cwd)
 
 local function is_file(path)
     local info = utils.file_info(path)
@@ -194,19 +189,6 @@ local function parseqs(url)
     return args
 end
 
-local function dump(o)
-   if type(o) == 'table' then
-      local s = '{ '
-      for k,v in pairs(o) do
-         if type(k) ~= 'number' then k = '"'..k..'"' end
-         s = s .. '['..k..'] = ' .. dump(v) .. ','
-      end
-      return s .. '} '
-   else
-      return tostring(o)
-   end
-end
-
 local function split(text, delim)
     -- returns an array of fields based on text and delimiter (one character only)
     local result = {}
@@ -276,7 +258,6 @@ local function replace (str, this, that)
 end
 
 local function exec(args)
-    print("Running: " .. table.concat(args, " "))
 
     return mp.command_native({
         name = "subprocess",
@@ -334,10 +315,8 @@ end
 local unpack = unpack or table.unpack
 
 local function run(args)
-    -- Muc info chi ghi ten chuong trinh: argv chua URL (co the la link da ky,
-    -- kem IP). Toan bo argv o muc debug (--msg-level=protocol_hook=debug).
-    msg.info('run: '..tostring(args[1]))
-    msg.debug('argv: '..table.concat(args, ' '))
+    -- Only the executable name, never the path, URL, proxy or arguments.
+    msg.info('run: '..(args[1]:match('[^/\\]+$') or 'external tool'))
     mp.commandv('run', unpack(args))
 end
 
@@ -351,7 +330,6 @@ local function getDomain(url)
 end
 
 local function livestreamer(url, referer, proxy, hls)
-    print('Streamlink: '..url)
     local args = {}
     args[#args + 1] = tool('streamlink/bin/streamlink.exe', 'streamlink')
     args[#args + 1] = url
@@ -409,7 +387,6 @@ local iptv_entries = {}
 
 -- Thank to pTalent: https://voz.vn/t/tong-hop-nhung-addon-chat-cho-firefox-pc-mobile.682181/post-27975348
 local function iptv(url, opts, hls)
-    print('IPTV: '..url)
     local url2 = '"'..url..'"'
     local playlist = false
     --if (url:find("hls://") == 1) then
@@ -425,15 +402,12 @@ local function iptv(url, opts, hls)
     local stdout = ''
     local stdfin = ''
     local domain = getDomain(url)
-    print(domain)
-    print(dump(split(url, '/')))
     -- Khong duoc co khoang trang cuoi: day la phan tu argv[0], di thang
     -- vao execvp/CreateProcess chu khong qua shell de duoc cat bo.
     curlpath = tool('curl.exe', 'curl')
     mpvpath = tool('mpv.exe', 'mpv')
 
 	local args = {curlpath, url, "-L", '-s'}
-    print(dump(args))
 	local p = mp.command_native{
 		name = "subprocess",
 		capture_stdout = true,
@@ -449,7 +423,6 @@ local function iptv(url, opts, hls)
             end
         end
         --stdout = string.gsub(stdout, '/hls/', 'https://'..domain..'/hls/')
-        print(stdout)
         local dummy = temp_file('mpv-protocol-hook.m3u8')
         local f = io.open(dummy, 'w')
         if not f then return reject('khong tao duoc playlist tam') end
@@ -481,7 +454,6 @@ local function iptv(url, opts, hls)
 end
 
 local function mpv(url, referer, proxy, command)
-    print('MPV: '..url)
     local args = {}
     args[#args + 1] = tool('mpv.exe', 'mpv')
     if proxy ~= false then
@@ -498,13 +470,12 @@ local function mpv(url, referer, proxy, command)
 end
 
 local function EA(url, referer, app)
-    print('EA: '..url)
     -- `app` do query string cua trang web quyet dinh, tuc la ten chuong trinh
     -- chay o day den tu ben ngoai. Chuyen sang argv khong giup gi cho viec do
     -- -- van la "trang bat ky chay chuong trinh bat ky" -- nen phai co
     -- allowlist. Mac dinh rong => tinh nang tat.
     if not allowed_apps[app] then
-        reject('app "'..tostring(app)..'" khong nam trong allowed_apps '
+        reject('app khong nam trong allowed_apps '
             ..'(dat trong script-opts/protocol_hook.conf de bat)')
         return
     end
@@ -512,7 +483,6 @@ local function EA(url, referer, app)
 end
 
 local function ytdl(url, referer, mode)
-    print('YTDL: '..url)
     local args = {}
     if osv == 'Windows' then
         args[#args + 1] = tool('yt-dlp.exe', 'yt-dlp')
@@ -546,11 +516,9 @@ end
 
 local function gallery(url, referer)
     local es, urls, result = exec2({"gallery-dl", "-g", url})
-    print(urls)
     if (es < 0) or (urls == nil) or (urls == "") then
         msg.error("failed to get album list.")
     end
-    msg.debug(urls)
     mp.commandv("loadlist", "memory://" .. urls)
 end
 
@@ -590,7 +558,6 @@ local function piper(url, opts, proxy, hls)
     --
     -- KHAC BIET HANH VI: yt-dlp khong con lam nguoi tai nua, mpv tu keo URL
     -- truc tiep. URL tu -g co han su dung, nen video rat dai co the phai mo lai.
-    print(proxy)
     local playlist = (hls == true)
 
     -- Let mpv's ytdl_hook resolve the original URL with the configured selector,
@@ -635,7 +602,8 @@ local function piper(url, opts, proxy, hls)
                 end
             end
         else
-            msg.error('yt-dlp -g that bai: '..tostring(p and p.stderr or 'khong chay duoc'))
+            local status = p and tonumber(p.status)
+            msg.error('yt-dlp -g that bai: '..(status and 'status '..status or 'khong chay duoc'))
         end
         return out
     end
@@ -644,7 +612,7 @@ local function piper(url, opts, proxy, hls)
     local videourl, audiourl = urls[1], urls[2]
 
     if not videourl then
-        reject('yt-dlp khong tra ve URL nao dung duoc cho '..url)
+        reject('yt-dlp khong tra ve URL nao dung duoc')
         return
     end
 
@@ -663,20 +631,6 @@ local function piper(url, opts, proxy, hls)
     args[#args + 1] = videourl
     run(args)
 end
-
---print(dump(mp))
---print(mp.find_config_file('.'))
---print(utils.join_path(mp.find_config_file('.'),"streamlink"))
---print(dump(debug.getinfo(1)))
---print(debug.getinfo(1).source)
---current_dir=io.popen"cd":read'*l'
---print(current_dir)
---print(package.path)
---print(package.cpath)
---print(os.getenv('PATH'))
-print(dump(options))
-
-
 
 if ipcMode == true then
     local ipc = mp.get_property("input-ipc-server", "")
@@ -726,7 +680,6 @@ mp.add_hook("on_load", 1, function()
         url = 'mpv://'..url
     end
     if (url:find("mpv://") ~= 1) then
-        print("not a mpv url: " .. url)
         return
     end
     --mp.set_property("stream-open-filename", "memory://")
@@ -777,7 +730,7 @@ mp.add_hook("on_load", 1, function()
         if #links > 1 then
             for _, link in ipairs(links) do
                 if not link:match('^%a[%w+.-]*://') then
-                    reject('batch co phan tu khong phai URL: '..link)
+                    reject('batch co phan tu khong phai URL')
                     return
                 end
             end
@@ -794,7 +747,6 @@ mp.add_hook("on_load", 1, function()
                 reject(why3)
                 return
             end
-            print(referer)
         end
         if qs['autopip'] then
             autopip = true
@@ -861,7 +813,7 @@ mp.add_hook("on_load", 1, function()
                     -- Chi cho phep dang WxH[+X+Y] / phan tram, de gia tri nay
                     -- khong bien thanh mot option mpv khac.
                     if not qs['geometry']:match('^[%d%%xX%+%-:%.]+$') then
-                        reject('geometry khong hop le: '..tostring(qs['geometry']))
+                        reject('geometry khong hop le')
                         return
                     end
                     mpv(ourl, referer, proxy, '--geometry='..qs['geometry'])
