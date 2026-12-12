@@ -50,12 +50,7 @@ opts.read_options(options, "protocol_hook")
 local cwd = options.cwd
 --Beta feature, Windows only (for now), true = on, false = off. check -- named pipe
 local ipcMode = options.ipcMode
-local proxy = options.proxy
-print(proxy)
-if proxy == '' then
-    proxy = false
-end
-print(proxy)
+local default_proxy = options.proxy ~= '' and options.proxy or false
 local nogeometry = options.nogeometry
 local stream_quality = options.stream_quality
 
@@ -377,8 +372,43 @@ local function livestreamer(url, referer, proxy, hls)
     run(args)
 end
 
+-- loadfile takes a map of per-entry options (mpv >= 0.38). Keep the
+-- existing ytdl settings and subtitle list, including commas in their values.
+local function queue_file(url, mode, opts)
+    if next(opts) then
+        mp.command_native({'loadfile', url, mode, -1, opts})
+    else
+        mp.commandv('loadfile', url, mode)
+    end
+end
+
+-- In-place redirects and IPTV entries already have a current file. Use
+-- file-local properties instead of changing the next file's defaults.
+local function apply_current(opts)
+    local prefix = 'file-local-options/'
+    for name, value in pairs(opts) do
+        if name == 'sub-files-append' then
+            local files = {}
+            for i, file in ipairs(mp.get_property_native('sub-files', {})) do files[i] = file end
+            files[#files+1] = value
+            mp.set_property_native(prefix..'sub-files', files)
+        elseif name == 'ytdl-raw-options-append' then
+            local raw = {}
+            for k, v in pairs(mp.get_property_native('ytdl-raw-options', {})) do raw[k] = v end
+            raw.proxy = value:sub(#'proxy=' + 1)
+            mp.set_property_native(prefix..'ytdl-raw-options', raw)
+        else
+            mp.set_property(prefix..name, value)
+        end
+    end
+end
+
+-- loadlist replaces the playlist, but unlike loadfile has no options
+-- argument. Bind its settings only to the new, unique playlist entry IDs.
+local iptv_entries = {}
+
 -- Thank to pTalent: https://voz.vn/t/tong-hop-nhung-addon-chat-cho-firefox-pc-mobile.682181/post-27975348
-local function iptv(url, referer, proxy, hls)
+local function iptv(url, opts, hls)
     print('IPTV: '..url)
     local url2 = '"'..url..'"'
     local playlist = false
@@ -421,19 +451,26 @@ local function iptv(url, referer, proxy, hls)
         --stdout = string.gsub(stdout, '/hls/', 'https://'..domain..'/hls/')
         print(stdout)
         local dummy = temp_file('mpv-protocol-hook.m3u8')
-        f = io.open(dummy, 'w')
+        local f = io.open(dummy, 'w')
+        if not f then return reject('khong tao duoc playlist tam') end
         f:write(stdout)
         f:close()
 
-        if playlist == true then
-            mp.commandv('set', 'ytdl', 'no')
-            mp.commandv('set', 'prefetch-playlist', 'yes')
-            mp.commandv('set', 'demuxer-lavf-format', 'mpegts')
-            mp.commandv('loadlist', dummy)
+        opts.ytdl = 'no'
+        if playlist then
+            opts['prefetch-playlist'] = 'yes'
+            opts['demuxer-lavf-format'] = 'mpegts'
+            local result = mp.command_native({'loadlist', dummy, 'replace'})
+            if result then
+                iptv_entries = {}
+                for _, item in ipairs(mp.get_property_native('playlist', {})) do
+                    if item['playlist-path'] == dummy then iptv_entries[item.id] = opts end
+                end
+            end
         else
-            mp.commandv('loadfile', dummy)
+            queue_file(dummy, 'replace', opts)
         end
-	end
+    end
 
     --cmdcurl = curlpath..' -L '..url2..' -o magicList.m3u8'
     --cmdmpv = mpvpath..' magicList.m3u8'
@@ -540,7 +577,7 @@ local function ipc(url, mode)
     pipe:close()
 end
 
-local function piper(url, mode, proxy, hls)
+local function piper(url, opts, proxy, hls)
     -- Ban cu chay: yt-dlp <opts> -o - <url> | mpv - <opts>
     -- Pipeline bat buoc phai co shell, va URL thi noi thang vao chuoi lenh.
     -- Khong the quote an toan: mp.command() tu boc dau nhay cua chuoi truoc khi
@@ -563,6 +600,7 @@ local function piper(url, mode, proxy, hls)
     -- khong chua mpv.exe.
     local host = (url:match('^https?://([^/:?#]+)') or ''):lower()
     if host == 'youtu.be' or host == 'youtube.com' or host:match('%.youtube%.com$') then
+        apply_current(opts)
         mp.set_property('stream-open-filename', url)
         return
     end
@@ -664,10 +702,13 @@ local function stripped_mpv_link(path)
     return not utils.file_info(path)
 end
 
-local hook_count = 0
-
 mp.add_hook("on_load", 1, function()
-    local mode = 'append-play'
+    local proxy = default_proxy
+    if next(iptv_entries) then
+        local pos = mp.get_property_number('playlist-playing-pos', -1)
+        local id = pos >= 0 and mp.get_property_number('playlist/'..pos..'/id')
+        if iptv_entries[id] then apply_current(iptv_entries[id]) end
+    end
     local referer = ''
     local ourl = mp.get_property("stream-open-filename", "")
     local url = ourl
@@ -746,18 +787,6 @@ mp.add_hook("on_load", 1, function()
         if arr[4] then
             qs = parseqs(arr[4])
         end
-        local function subadd()
-            local subs = qs['subs']
-            subs = atobUrl(subs)
-            mp.commandv('sub-add', subs)
-        end
-        local function cleanup()
-            mp.commandv("playlist-remove", "0")
-        end
-        --mp.register_event("file-loaded", cleanup)
-        if qs['subs'] then
-            mp.register_event("file-loaded", subadd)
-        end
         if qs['referer'] then
             referer = atobUrl(qs['referer'])
             local ok3, why3 = safe_url(referer, 'referer')
@@ -791,7 +820,6 @@ mp.add_hook("on_load", 1, function()
         end
         if arr[2] == 'mpvp' or arr[2] == 'list' then
             arr[2] = 'play'
-            mp.commandv('set', 'ytdl', 'no')
             playlist = true
         end
         if arr[2] == 'mpvi' then
@@ -806,37 +834,26 @@ mp.add_hook("on_load", 1, function()
             arr[2] = 'ytdl'
             audio = true
         end
-        if referer ~= '' then
-            mp.commandv('set', 'http-header-fields', 'Referer: '..referer)
-        end
-        if proxy ~= false then
-            local ytdlrawoptions = mp.get_property_native('ytdl-raw-options', '')
-            --print(dump(ytdlrawoptions))
-            ytdlrawoptions['proxy'] = proxy
-            --mp.commandv('set', 'http-proxy', proxy..'/')
-            --mp.commandv('set', 'ytdl-raw-options', 'proxy='..proxy..','..ytdlrawoptions)
-            mp.set_property('http-proxy', proxy..'/')
-            --mp.set_property('ytdl-raw-options', 'proxy='..proxy..','..ytdlrawoptions)
-            mp.set_property_native('ytdl-raw-options', ytdlrawoptions)
-            --local ytdlrawoptions = mp.get_property_native('ytdl-raw-options', '')
-            --print(dump(ytdlrawoptions))
-        end
         if arr[2] == 'play' then
-            --local pp = mp.get_property('playlist-pos')
-            --mp.commandv('playlist-remove', pp)
-            if audio == true then
-                mp.commandv('set', 'video', 'no')
-            end
-            if start ~= false then
-                mp.commandv('set', 'start', start)
+            local function item_options(first)
+                local opts = {}
+                if referer ~= '' then opts.referrer = referer end
+                if proxy then
+                    opts['http-proxy'] = proxy..'/'
+                    opts['ytdl-raw-options-append'] = 'proxy='..proxy
+                end
+                if audio then opts.vid = 'no' end
+                if first and start then opts.start = start end
+                if first and qs.subs then opts['sub-files-append'] = atobUrl(qs.subs) end
+                return opts
             end
             if ipcMode == false then
                 if pipe == true then
                     -- piper() chi nhan mot URL: link dau phat ngay, cac link
                     -- con lai cua batch xep vao playlist cua mpv nay.
-                    piper(links[1], false, proxy, hls)
+                    piper(links[1], item_options(true), proxy, hls)
                     for i = 2, #links do
-                        mp.commandv('loadfile', links[i], 'append')
+                        queue_file(links[i], 'append', item_options(false))
                     end
                     return
                 end
@@ -853,20 +870,16 @@ mp.add_hook("on_load", 1, function()
                 if autopip == true then
                     ipc(ourl, 'replace')
                 else
-                    for link in string.gmatch(url, "[^%s]+") do
-
-                        
-                        if hook_count > 0 then
-                            mode = 'replace'
-                        end
-                        if playlist == false then
-                            mp.commandv('loadfile', link, mode)
+                    for i, link in ipairs(links) do
+                        if playlist then
+                            iptv(link, item_options(i == 1), hls)
+                        elseif i == 1 then
+                            -- Redirect the wrapper itself, never append it as a
+                            -- media entry (a failed mpv:// open or a replay loop).
+                            apply_current(item_options(true))
+                            mp.set_property('stream-open-filename', link)
                         else
-                            --mp.commandv('loadlist', link, mode)
-                            iptv(url, referer, proxy, hls)
-                        end
-                        if hook_count > 0 then
-                            mp.commandv('loadfile', ourl, 'append')
+                            queue_file(link, 'append', item_options(false))
                         end
                     end
                 end
@@ -902,7 +915,6 @@ mp.add_hook("on_load", 1, function()
             --app = atobUrl(app)
             --EA(url, referer, app)
         end
-        hook_count = hook_count + 1
     end
 end)
 
