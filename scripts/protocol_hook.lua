@@ -482,17 +482,53 @@ local function EA(url, referer, app)
     run({app, url})
 end
 
+-- Tai ve bang yt-dlp. Ban cu goi 'run' (chay ngam, khong biet bao gio xong)
+-- nen cua so mpv mo ra de trong, khong bao gi cho biet da tai xong hay loi.
+-- Gio chay yt-dlp bang subprocess bat dong bo: bao OSD luc bat dau, luc xong
+-- tung link (ten file) hoac loi, va neu mpv nay chi duoc mo ra de tai thi tu
+-- thoat khi moi link da xong.
+-- Luu y: dong cua so mpv trong luc dang tai se huy luot tai do.
+local downloads = {active = 0, ok = 0, failed = 0, quit_after = false}
+
+local function basename(path)
+    return path:match('[^/\\]+$') or path
+end
+
+local function download_done()
+    if downloads.active > 0 then return end
+    local text
+    if downloads.failed == 0 then
+        text = 'Tai xong '..downloads.ok..' file'
+    else
+        text = 'Tai xong '..downloads.ok..', loi '..downloads.failed
+    end
+    mp.osd_message(text, 4)
+    msg.info(text)
+    if downloads.quit_after then
+        -- De nguoi dung kip doc thong bao roi moi thoat.
+        mp.add_timeout(downloads.failed == 0 and 3 or 8, function()
+            mp.commandv('quit')
+        end)
+    end
+    downloads.ok, downloads.failed = 0, 0
+end
+
 local function ytdl(url, referer, mode)
     local args = {}
     if osv == 'Windows' then
         args[#args + 1] = tool('yt-dlp.exe', 'yt-dlp')
         -- Ban cu dung 'cmd /c cd /d <cwd> && start yt-dlp.exe' chi de (a) luu
-        -- vao <cwd> va (b) chay nen. '-P' lo viec (a) ma khong can shell, con
-        -- (b) thi 'run' cua mpv von da bat dong bo nen khong can 'start'.
+        -- vao <cwd> va (b) chay nen. '-P' lo viec (a) ma khong can shell.
         local dir = download_dir()
         if dir then
             args[#args + 1] = '-P'
             args[#args + 1] = dir
+        end
+        -- ffmpeg.exe canh mpv.exe: chi ro cho yt-dlp, neu khong no chi tai
+        -- duoc ban ghep san (thuong la format 18, 360p).
+        if is_file(cwd..'/ffmpeg.exe') then
+            args[#args + 1] = '--ffmpeg-location'
+            args[#args + 1] = cwd..'/ffmpeg.exe'
         end
     else
         -- Tren Linux ban cu khong doi thu muc, giu nguyen de khong thay doi
@@ -504,9 +540,43 @@ local function ytdl(url, referer, mode)
         args[#args + 1] = 'ba'
         args[#args + 1] = '--extract-audio'
     end
+    -- In duong dan file cuoi cung (ca khi file da co san) de bao ten file.
+    args[#args + 1] = '--print'
+    args[#args + 1] = 'after_move:filepath'
     args[#args + 1] = '--'
     args[#args + 1] = url
-    run(args)
+
+    downloads.active = downloads.active + 1
+    mp.osd_message('Dang tai '..downloads.active..' link bang yt-dlp...'
+        ..'\nDong cua so nay se huy tai.', 600)
+    msg.info('run: '..basename(args[1]))
+    mp.command_native_async({
+        name = 'subprocess',
+        args = args,
+        playback_only = false,
+        capture_stdout = true,
+        capture_stderr = true,
+    }, function(success, res)
+        downloads.active = downloads.active - 1
+        res = res or {}
+        local out = (res.stdout or ''):gsub('%s+$', '')
+        if success and res.status == 0 then
+            downloads.ok = downloads.ok + 1
+            local file = out:match('([^\r\n]+)$')
+            if file and downloads.active > 0 then
+                mp.osd_message('Xong: '..basename(file), 3)
+            end
+            if file then msg.info('tai xong: '..basename(file)) end
+        else
+            downloads.failed = downloads.failed + 1
+            -- Chi ma loi vao log (stderr co the chua URL ky so); dong loi cuoi
+            -- hien tren OSD cho nguoi dung tu doc.
+            msg.error('yt-dlp loi, status='..tostring(res.status))
+            local last = (res.stderr or ''):gsub('%s+$', ''):match('([^\r\n]+)$')
+            mp.osd_message('yt-dlp loi: '..(last or tostring(res.error_string or res.status)), 8)
+        end
+        download_done()
+    end)
 end
 
 local function exec2(args)
@@ -844,6 +914,13 @@ mp.add_hook("on_load", 1, function()
             end
             --livestreamer(url, referer)
         elseif arr[2] == 'ytdl' then
+            -- mpv nay chi duoc mo de tai (playlist chi co link mpv:// nay):
+            -- giu cua so de hien OSD, tai xong thi tu thoat.
+            if mp.get_property_number('playlist-count', 1) <= 1 then
+                downloads.quit_after = true
+                mp.set_property('idle', 'yes')
+                mp.set_property('force-window', 'yes')
+            end
             for link in string.gmatch(url, "[^%s]+") do
                 if audio == false then
                     ytdl(link, referer, 'video')

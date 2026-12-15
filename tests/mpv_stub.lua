@@ -17,8 +17,20 @@ stub.hook = nil
 -- stdout gia cho `yt-dlp -g`; test co the ghi de.
 stub.subprocess_stdout = 'https://direct.example/video.mp4\n'
 
+-- Subprocess bat dong bo (yt-dlp tai ve): ket qua tra ve cho callback, test
+-- co the ghi de. stub.async_auto = false de tu goi stub.pending[i]().
+stub.async_result = {status = 0, stdout = 'D:/mpv/video.mp4\n', stderr = ''}
+stub.async_success = true
+stub.async_auto = true
+stub.pending = {}
+stub.osd = {}
+stub.quit = false
+stub.timeouts = {}
+
 function stub.reset()
     stub.spawned, stub.rejected = {}, {}
+    stub.pending, stub.osd, stub.timeouts = {}, {}, {}
+    stub.quit = false
 end
 
 local mp = {}
@@ -29,6 +41,8 @@ function mp.commandv(...)
         local argv = {}
         for i = 2, #a do argv[#argv + 1] = a[i] end
         table.insert(stub.spawned, argv)
+    elseif a[1] == 'quit' then
+        stub.quit = true
     end
 end
 
@@ -46,6 +60,17 @@ function mp.command_native(t)
     return nil
 end
 
+function mp.command_native_async(t, cb)
+    if t.name == 'subprocess' then table.insert(stub.spawned, t.args) end
+    local function fire() cb(stub.async_success, stub.async_result) end
+    if stub.async_auto then fire() else table.insert(stub.pending, fire) end
+end
+
+function mp.add_timeout(sec, fn)
+    table.insert(stub.timeouts, {sec = sec, fn = fn})
+    return {kill = function() end}
+end
+
 function mp.get_property(k, d) return stub.props[k] or d end
 function mp.get_property_native(k, d) return stub.props[k] or d end
 function mp.get_property_number(k, d) return tonumber(stub.props[k]) or d end
@@ -53,7 +78,7 @@ function mp.get_property_bool(k, d) return stub.props[k] or d end
 function mp.set_property(k, v) stub.props[k] = v end
 function mp.set_property_native(k, v) stub.props[k] = v end
 function mp.set_property_bool(k, v) stub.props[k] = v end
-function mp.osd_message() end
+function mp.osd_message(t) table.insert(stub.osd, t) end
 function mp.register_event() end
 function mp.register_script_message() end
 function mp.observe_property() end
