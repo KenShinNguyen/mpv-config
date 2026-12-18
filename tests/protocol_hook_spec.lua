@@ -151,7 +151,11 @@ do
         if a[1] == 'loadfile' then loaded[#loaded + 1] = a[2] .. ' ' .. tostring(a[3]) end
         return orig(a)
     end
+    stub.props['playlist-playing-pos'], stub.props['playlist/0/id'] = 0, 17
     local spawned = dispatch('mpvy', A .. ' ' .. B2, REF)
+    dispatch('mpvy', A .. ' ' .. B2, REF)
+    check('reload wrapper does not duplicate playlist', #loaded == 1, #loaded)
+    stub.props['playlist-playing-pos'], stub.props['playlist/0/id'] = nil, nil
     stub.mp.command_native = orig
     check('mpvy batch: link dau phat trong tien trinh nay',
           #spawned == 0 and stub.props['stream-open-filename'] == A, tostring(stub.props['stream-open-filename']))

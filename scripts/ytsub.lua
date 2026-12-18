@@ -10,24 +10,13 @@
 --   3. sub-add dùng mp.commandv thay vì nối chuỗi, để đường dẫn có dấu cách
 --      (C:\Users\Ten Co Dau\...) không làm hỏng lệnh.
 
--- optionally import module, from SO
-local function want(name)
-  local out; if xpcall(
-      function()  out = require(name) end,
-      function(e) out = e end)
-  then return out          -- success                                     
-  else return nil, out end -- error                                       
-end
-
 local utils = require('mp.utils')
 local log = require('mp.msg')
 local input = require('mp.input')
 local mp = require('mp')
-local http = want("socket.http")
-local https = want("ssl.https")
 
 local options = {
-    source_lang = "fr",
+    source_lang = "en",
     load_autosub_binding = "alt+y",
     autoload_autosub_binding = "alt+Y",
     -- `~~cache/` là thư mục cache của mpv: ~/.cache/mpv tren Linux/macOS,
@@ -71,124 +60,80 @@ local function info(msg)
     mp.osd_message('ytsub : ' .. msg, 5)
 end
 
-local function load_autosub(lang, sub_info, ytid, is_primary)
-    local lang_name
-    local url
-    for _,v in pairs(sub_info) do
-        lang_name = v["name"]
-        if v["ext"] == "vtt" then
-            url = v["url"]
-        end
-    end
-
-    info('loading '..lang_name)
-
-    local subfile_base = utils.join_path(options.cache_dir, ytid) -- for yt-dlp
-    local subfile = subfile_base .. "." .. lang .. ".vtt"
-
-    local f = io.open(subfile, "r")
-    local sub_is_available = false
-    if f ~= nil then
-        -- sub file already present
-        io.close(f)
-        sub_is_available = true
-    else
-        -- sub file not already present, download
-        if http ~= nil and https ~= nil then
-            -- downloading via direct url
-            local body, _ = http.request(url)
-            if body ~= nil then
-                f = assert(io.open(subfile, 'wb'))
-                f:write(body)
-                f:close()
-                sub_is_available = true
-            end
-        else
-            -- lua http modules not available, download via yt-dlp
-            local ytdl_path = mp.get_property_native('user-data/mpv/ytdl/path')
-            if ytdl_path ~= nil then
-                mp.command_native({
-                    name = "subprocess",
-                    args = {ytdl_path, "--skip-download", "--sub-lang", lang, "--write-auto-sub", "-o", subfile_base, ytid}
-                })
-                f = io.open(subfile, "r")
-                if f ~= nil then
-                    io.close(f)
-                    sub_is_available = true
-                end
-            end
-        end
-    end
-
-    -- load the subtitle file as track ans select it
-    if sub_is_available then
-        if is_primary then
-            mp.commandv("sub-add", subfile, "select", "youtube auto-sub", lang)
-        else
-            -- compute the number of subtitle tracks in order to select the new track by id
-            local n_tracks = mp.get_property_native("track-list/count")
-            local n_subs = 0
-            local i = 0
-            while i < n_tracks do
-                if mp.get_property_native("track-list/"..i.."/type") == "sub" then
-                    n_subs = n_subs + 1
-                end
-                i = i + 1
-            end
-            mp.commandv("sub-add", subfile, "auto", "youtube auto-sub", lang)
-            mp.set_property("secondary-sid", n_subs + 1)
-        end
-        info(lang_name .. ' loaded')
-    else
-        info('failed to download ' .. lang_name)
-    end
+local function cached(path)
+    local stat = utils.file_info(path)
+    return stat and stat.is_file and stat.size > 0
 end
 
-local function ytsub(is_auto)
-    local ytdl_output = mp.get_property_native('user-data/mpv/ytdl/json-subprocess-result')
-    if ytdl_output == nil then
-        info('no ytdl info available')
-        return
+local function load_autosub(lang, id, primary)
+    local base = utils.join_path(options.cache_dir, id)
+    local file = base .. "." .. lang .. ".vtt"
+    if not cached(file) then
+        local path = mp.get_property_native('user-data/mpv/ytdl/path') or 'yt-dlp'
+        local result = mp.command_native({
+            name = "subprocess", capture_stderr = true, capture_stdout = true,
+            args = {path, "--skip-download", "--sub-langs", lang, "--sub-format", "vtt",
+                "--write-auto-subs", "-o", base, "--", id}
+        })
+        if not result or result.status ~= 0 or not cached(file) then
+            info("Không tải được phụ đề " .. lang)
+            return false
+        end
     end
 
-    local j = utils.parse_json(ytdl_output['stdout'])
-    local subs = j['automatic_captions']
-    if subs == nil then
-        info('no auto-subs found')
-        return
-    end
-
-    if is_auto then
-        -- load the original language as primary subtitle and
-        -- the source language as secondary subtitle
-        local source_lang = options.source_lang
-
-        local orig_lang
-        for k,_ in pairs(subs) do
-            if string.find(k, "(orig)") ~= nil then
-                orig_lang = k
+    local ok = mp.commandv("sub-add", file, primary and "select" or "auto", "youtube auto-sub", lang)
+    if ok and not primary then
+        -- Track IDs need not be consecutive.
+        ok = false
+        for _, track in ipairs(mp.get_property_native("track-list", {})) do
+            if track.type == "sub" and track["external-filename"] == file then
+                ok = mp.set_property_number("secondary-sid", track.id)
                 break
             end
         end
+    end
+    info((ok and "Đã nạp " or "Không nạp được ") .. lang)
+    return ok
+end
 
-        load_autosub(orig_lang, subs[orig_lang], j["id"], true)
-        if orig_lang == source_lang.."-orig" then
-            info("source language and original language are the same ("..source_lang..")")
-        else
-            load_autosub(source_lang, subs[source_lang], j["id"], false)
+local function ytsub(auto)
+    local output = mp.get_property_native('user-data/mpv/ytdl/json-subprocess-result')
+    local data = type(output) == "table" and type(output.stdout) == "string"
+        and utils.parse_json(output.stdout)
+    if type(data) ~= "table" or type(data.id) ~= "string" or not data.id:match("^[%w_-]+$") then
+        return info("Không đọc được thông tin video")
+    end
+    local langs, original, source = {}, nil, nil
+    if type(data.automatic_captions) == "table" then
+        for lang, formats in pairs(data.automatic_captions) do
+            if type(lang) == "string" and lang:match("^[%w_-]+$") and type(formats) == "table" then
+                for _, format in ipairs(formats) do
+                    if type(format) == "table" and format.ext == "vtt" then
+                        table.insert(langs, lang)
+                        if lang:match("%-orig$") then original = lang end
+                        if lang == options.source_lang then source = lang end
+                        break
+                    end
+                end
+            end
         end
-
+    end
+    if #langs == 0 then return info("Không có phụ đề tự động VTT") end
+    table.sort(langs)
+    if auto then
+        if not original and not source then return info("Thiếu phụ đề gốc và " .. options.source_lang) end
+        local loaded = original and load_autosub(original, data.id, true)
+        if source and (not loaded or original ~= source .. "-orig") then
+            load_autosub(source, data.id, not loaded)
+        elseif loaded and original ~= options.source_lang .. "-orig" then
+            info("Đã nạp bản gốc, thiếu phụ đề " .. options.source_lang)
+        end
     else
-        -- let the user select the language to load interactively
-        local langs = {}
-        for k,_ in pairs(subs) do
-            table.insert(langs, k)
-        end
-
         input.select({
-            prompt = "Select a language",
-            items = langs,
-            submit = function(lang_id) load_autosub(langs[lang_id], subs[langs[lang_id]], j["id"], true) end,
+            prompt = "Select a language", items = langs,
+            submit = function(i)
+                if langs[i] then load_autosub(langs[i], data.id, true) end
+            end,
         })
     end
 end

@@ -384,6 +384,8 @@ end
 -- loadlist replaces the playlist, but unlike loadfile has no options
 -- argument. Bind its settings only to the new, unique playlist entry IDs.
 local iptv_entries = {}
+-- Replaying a wrapper (reload or quality change) must not requeue its siblings.
+local expanded_batches = {}
 
 -- Thank to pTalent: https://voz.vn/t/tong-hop-nhung-addon-chat-cho-firefox-pc-mobile.682181/post-27975348
 local function iptv(url, opts, hls)
@@ -870,6 +872,15 @@ mp.add_hook("on_load", 1, function()
                 return opts
             end
             if ipcMode == false then
+                if #links > 1 and not playlist then
+                    local pos = mp.get_property_number('playlist-playing-pos', -1)
+                    local id = pos >= 0 and mp.get_property_number('playlist/'..pos..'/id')
+                    if id and expanded_batches[id] then
+                        links = {links[1]}
+                    elseif id then
+                        expanded_batches[id] = true
+                    end
+                end
                 if pipe == true then
                     -- piper() chi nhan mot URL: link dau phat ngay, cac link
                     -- con lai cua batch xep vao playlist cua mpv nay.

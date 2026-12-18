@@ -61,7 +61,7 @@ local opts = {
     --list of ytdl-format strings to choose from
     quality_strings_video = [[
     [
-    {"4320p" : "bestvideo[height<=?4320p]"},
+    {"4320p" : "bestvideo[height<=?4320]"},
     {"2160p" : "bestvideo[height<=?2160]"},
     {"1440p" : "bestvideo[height<=?1440]"},
     {"1080p" : "bestvideo[height<=?1080]"},

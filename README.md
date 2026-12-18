@@ -37,7 +37,8 @@ của chính máy đang cài nên không chép sang máy khác được.
 ## Điểm nổi bật
 
 - **gpu-api tự động theo hệ điều hành** (chế độ auto của mpv): Windows → `d3d11`, Linux → `vulkan`, macOS → `vulkan` qua MoltenVK, kèm HDR trên màn hình EDR (profile `macos` trong `profiles.conf`).
-- **3 profile chất lượng**: `HighQuality` (RAVU + CfL Prediction), `Balanced` (mặc định), `Fast` — chuyển đổi qua menu chuột phải.
+- **Auto Quality** mặc định tự chọn `HighQuality` hoặc `Balanced` theo độ phân giải và kích thước hiển thị.
+- **Smart Streaming** tự kết nối lại tối đa 3 lần khi stream đang phát bị lỗi, giữ nguyên lựa chọn chất lượng.
 - **Menu chuột phải** (uosc) chứa gần như toàn bộ chức năng: mở file/URL, playlist, track, shaders, screenshot, cắt video…
 - **Ưu tiên ngôn ngữ**: audio Nhật → Việt → Anh, phụ đề Việt.
 - **Âm thanh cho tai nghe** (menu Audio): crossfeed `bs2b` giảm mệt tai khi nghe nhạc stereo; `rubberband` giữ cao độ tốt hơn khi đổi tốc độ. Cần bản mpv/ffmpeg có libbs2b và rubberband (bản Homebrew ở trên có sẵn); bản thiếu chỉ báo lỗi khi bấm.
@@ -50,6 +51,9 @@ của chính máy đang cài nên không chép sang máy khác được.
 | `Chuột phải` / `Shift+m` | Mở menu |
 | `Tab` | Ẩn/hiện giao diện |
 | `→` | Bấm nhanh: tua tới 5s — Giữ: tua nhanh dần (evafast) |
+| `Alt+p` | Bật/tắt cửa sổ nổi PiP và khôi phục thiết lập cửa sổ |
+| `Ctrl+r` | Tải lại mục hiện tại và bắt đầu lại bộ đếm thử kết nối |
+| `Alt+y` / `Alt+Shift+y` | Nạp phụ đề YouTube tự động / chọn ngôn ngữ thủ công |
 | `Alt+f` | Bật/tắt chế độ tua nhanh mà không cần giữ phím |
 | `Ctrl+v` (macOS: `Cmd+v`) | Phát file/URL từ clipboard |
 | `h` | Lịch sử phát (memo) |
@@ -62,6 +66,29 @@ của chính máy đang cài nên không chép sang máy khác được.
 | `` ` `` | Mở console |
 
 Toàn bộ phím tắt nằm trong [`input.conf`](input.conf).
+
+## Chất lượng hình ảnh và kết nối
+
+Trong **Video → Presets**, chọn **Auto** để dùng RAVU + CfL khi video có cạnh ngắn tối đa
+1080 pixel và cả hai chiều đều được phóng lớn. Các trường hợp còn lại dùng Balanced.
+Sau khi đổi kích thước cửa sổ, mpv đợi 0,3 giây rồi đánh giá lại. Chọn High Quality,
+Balanced hoặc Fast để giữ lựa chọn thủ công đến khi chọn Auto hoặc mở lại mpv.
+Chỉnh `enabled`, `max_height` và `resize_delay` trong `script-opts/auto-quality.conf`.
+Auto chỉ điều chỉnh cách hiển thị, giữ nguyên chất lượng tải từ yt-dlp.
+
+Khi stream đang phát bị lỗi hoặc chờ bộ đệm 10 giây, mpv thử kết nối lại sau
+2, 5 rồi 10 giây và báo nếu vẫn lỗi. Nếu bộ đệm đã ngừng tiến triển 20 giây,
+mpv bắt đầu lịch thử ngay khi phải chờ dữ liệu. Bộ đếm đặt lại sau 30 giây
+phát ổn định. Video có thời lượng xác định tiếp tục từ vị trí cũ, stream không
+có thời lượng mở lại ở điểm trực tiếp. Tạm dừng hoặc chuyển mục sẽ hủy lần thử
+đang chờ. File cục bộ và video kết thúc bình thường không tự tải lại.
+Chỉnh `script-opts/reload.conf` để đổi thời gian (giây), số lần thử hoặc đặt
+`enabled=no` để chỉ tải lại bằng phím tắt.
+
+Trong **Audio → Downmix**, chuyển giữa 5.1 và 7.1 hoặc chọn Clear để gỡ riêng
+Downmix. Crossfeed và Rubberband vẫn giữ nguyên. Khi dùng `Alt+y`, nếu chỉ có
+một trong hai bản phụ đề VTT (bản gốc và ngôn ngữ `source_lang`, mặc định là
+tiếng Anh), mpv nạp bản đó làm phụ đề chính.
 
 ## Kiểm tra cấu hình
 
