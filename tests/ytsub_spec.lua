@@ -28,4 +28,20 @@ assert(p['secondary-sid']==9)
 data.automatic_captions = {['en-orig']=vtt,en=vtt}
 s.keys.auto()
 assert(#s.commands == 5 and s.last():find('abc.en-orig.vtt select',1,true))
+cached = false
+local calls=0
+function mp.command_native()
+    calls=calls+1
+    return {status=1,stderr='HTTP Error 429: Too Many Requests'}
+end
+s.keys.auto()
+s.keys.auto()
+assert(calls==1)
+cached=true
+s.keys.auto()
+assert(calls==1 and s.last():find('abc.en-orig.vtt select',1,true))
+cached=false
+s.now=121
+s.keys.auto()
+assert(calls==2)
 print('ytsub_spec: OK')

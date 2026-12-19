@@ -69,12 +69,23 @@ local function load_autosub(lang, id, primary)
     local base = utils.join_path(options.cache_dir, id)
     local file = base .. "." .. lang .. ".vtt"
     if not cached(file) then
+        local cooldown = "user-data/mpv/sub-429-until"
+        local wait = mp.get_property_number(cooldown, 0) - mp.get_time()
+        if wait > 0 then
+            info("YouTube 429, thử lại sau " .. math.ceil(wait) .. " giây")
+            return false
+        end
         local path = mp.get_property_native('user-data/mpv/ytdl/path') or 'yt-dlp'
         local result = mp.command_native({
             name = "subprocess", capture_stderr = true, capture_stdout = true,
             args = {path, "--skip-download", "--sub-langs", lang, "--sub-format", "vtt",
-                "--write-auto-subs", "-o", base, "--", id}
+                "--write-auto-subs", "--retries", "0", "-o", base, "--", id}
         })
+        if result and result.status ~= 0 and (result.stderr or ""):match("HTTP Error 429") then
+            mp.set_property_native(cooldown, mp.get_time() + 120)
+            info("YouTube 429, tạm dừng tải phụ đề trong 120 giây")
+            return false
+        end
         if not result or result.status ~= 0 or not cached(file) then
             info("Không tải được phụ đề " .. lang)
             return false

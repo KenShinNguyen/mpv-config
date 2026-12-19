@@ -260,3 +260,7 @@ của userscript). `stream` và `ytdl` chạy streamlink/yt-dlp riêng nên khô
     - hdeband.glsl
 - [haasn/libplacebo.org](https://libplacebo.org/custom-shaders/#full-example)
     - filmgrain.glsl
+
+### Khi YouTube giới hạn phụ đề
+
+Khi FFmpeg báo HTTP 429 ngay trước lỗi mở phụ đề YouTube, mpv bỏ qua bản dịch trùng và thử phụ đề không dịch theo thứ tự ngôn ngữ đã đặt. Nếu bản gốc cũng lỗi, script ngừng chuyển qua các bản trực tuyến khác. Trong 120 giây tiếp theo của phiên mpv, khi mở lại YouTube với cấu hình mặc định, mpv chỉ yêu cầu vi-orig, en-orig và en. Alt+y vẫn có thể nạp bản VTT đã lưu. Hết thời gian chờ, mở lại video để thử bản dịch. YouTube có thể giới hạn lâu hơn.

@@ -10,6 +10,8 @@ package.path = here .. '/?.lua;' .. package.path
 local stub = require('mpv_stub')
 local mp = stub.mp
 
+local now = 50
+function mp.get_time() return now end
 local pass, fail = 0, 0
 local function check(name, ok, detail)
     if ok then pass = pass + 1 else
@@ -86,6 +88,35 @@ check('sid=no giu nguyen', stub.props['sid'] == 'no', tostring(stub.props['sid']
 new_file(3)
 events['log-message']({prefix = 'cplayer', level = 'warn', text = 'something about timedtext'})
 check('log khac bo qua', stub.props['sid'] == 3, tostring(stub.props['sid']))
+
+local function limit()
+    events['log-message']({prefix='ffmpeg',text='https: HTTP error 429 Too Many Requests'})
+end
+local key = 'user-data/mpv/sub-429-until'
+new_file(3)
+limit()
+fail_log('https://rr1.googlevideo.com/videoplayback?itag=248')
+fail_log(TT .. '&tlang=vi&fmt=srt')
+check('429 media khong chan phu de', not stub.props[key])
+new_file(3)
+table.insert(stub.props['track-list'], {id=4,type='sub',lang='vi',['external-filename']=TT..'&tlang=vi&fmt=vtt'})
+limit()
+fail_log(TT .. '&tlang=vi&fmt=srt')
+check('429 bo qua ban dich trung',stub.props.sid==1 and stub.props[key]==170)
+fail_log(TT .. '&fmt=srt')
+check('khong tiep tuc goi khi ban goc cung hong',stub.props.sid=='no')
+local opt = 'file-local-options/ytdl-raw-options'
+stub.props['ytdl-raw-options']={['sub-lang']='vi.*,en.*',['cookies-from-browser']='brave'}
+stub.props.path = '/tmp/video.mkv'
+stub.hook()
+check('khong doi file local',not stub.props[opt])
+stub.props.path='https://www.youtube.com/watch?v=x'
+stub.hook()
+check('cooldown khi reload',stub.props[opt]['sub-lang']=='vi-orig,en-orig,en' and stub.props[opt]['cookies-from-browser']=='brave')
+stub.props[opt]=nil
+now=171
+stub.hook()
+check('het cooldown', not stub.props[opt])
 
 io.write(string.format('sub_fallback_spec: %d pass, %d fail\n', pass, fail))
 os.exit(fail == 0 and 0 or 1)

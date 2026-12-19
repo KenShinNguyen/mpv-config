@@ -12,9 +12,29 @@ local msg = require 'mp.msg'
 
 -- id cac track phu de da tai hong trong file hien tai
 local failed = {}
+local last429
+local cooldown = 'user-data/mpv/sub-429-until'
+local function cooling()
+    return mp.get_property_number(cooldown, 0) > mp.get_time()
+end
+
+-- Only adjust the default subtitle request, before ytdl_hook. Keep explicit
+-- user selectors and the rest of the file-local options (including Brave).
+mp.add_hook('on_load', 7, function()
+    failed, last429 = {}, nil
+    if not cooling() then return end
+    local host = mp.get_property('path', ''):lower():gsub('^ytdl://', ''):match('^https?://([^/]+)/')
+    if not host or not (host == 'youtu.be' or host == 'youtube.com' or host:match('%.youtube%.com$')) then return end
+    local raw = mp.get_property_native('ytdl-raw-options', {})
+    local key = raw['sub-lang'] and 'sub-lang' or 'sub-langs'
+    if raw[key] ~= 'vi.*,en.*' then return end
+    raw[key] = 'vi-orig,en-orig,en'
+    mp.set_property_native('file-local-options/ytdl-raw-options', raw)
+end)
 
 local function is_timedtext(url)
-    return type(url) == 'string' and url:find('/api/timedtext', 1, true) ~= nil
+    return type(url) == 'string' and (url:match('^https?://www%.youtube%.com/api/timedtext%?')
+        or url:match('^https?://youtube%.com/api/timedtext%?')) ~= nil
 end
 
 local function sub_tracks()
@@ -44,10 +64,19 @@ local function failed_track(url, tracks)
     return tonumber(mp.get_property('sid'))
 end
 
-local function next_track(tracks)
+local function next_track(tracks, limited)
+    local function eligible(t)
+        if failed[t.id] then return false end
+        local src = t['external-filename'] or ''
+        if limited and src:find('/api/timedtext', 1, true) then
+            -- Do not chain more requests after an original also failed.
+            if limited == 'all' or src:find('tlang=', 1, true) then return false end
+        end
+        return true
+    end
     for _, want in ipairs(mp.get_property_native('options/slang') or {}) do
         for _, t in ipairs(tracks) do
-            if not failed[t.id] and lang_matches(t.lang, want) then
+            if eligible(t) and lang_matches(t.lang, want) then
                 return t
             end
         end
@@ -56,9 +85,16 @@ local function next_track(tracks)
 end
 
 local function on_log(e)
+    if e.prefix == 'ffmpeg' and e.text:find('HTTP error 429', 1, true) then
+        last429 = mp.get_time()
+        return
+    end
     if e.prefix ~= 'stream' then return end
     -- text cua log-message co ky tu xuong dong o cuoi
     local url = e.text:gsub('%s+$', ''):match('^Failed to open (.-)%.?$')
+    if not url then return end
+    local limited = last429 and mp.get_time() - last429 <= 2
+    last429 = nil
     if not is_timedtext(url) then return end
 
     local current = tonumber(mp.get_property('sid'))
@@ -69,15 +105,24 @@ local function on_log(e)
     if bad ~= current then return end -- hong o track khong dang hien
     failed[bad] = true
 
-    local nxt = next_track(tracks)
+    if limited then
+        mp.set_property_native(cooldown, mp.get_time() + 120)
+        msg.warn('YouTube HTTP 429, tạm dừng tải bản dịch trong 120 giây')
+    end
+    local mode
+    if limited or cooling() then
+        mode = url:find('[?&]tlang=') and 'translations' or 'all'
+    end
+    local nxt = next_track(tracks, mode)
     if nxt then
         msg.info(string.format('phu de %d tai hong, chuyen sang %d (%s)', bad, nxt.id, tostring(nxt.lang)))
         mp.set_property('sid', nxt.id)
-        mp.osd_message(string.format('Phụ đề lỗi, chuyển sang: %s', nxt.title or nxt.lang or nxt.id), 3)
+        local notice = limited and 'YouTube 429, tạm dừng dịch 120 giây. Chuyển sang ' or 'Phụ đề lỗi, chuyển sang '
+        mp.osd_message(notice .. tostring(nxt.title or nxt.lang or nxt.id), 3)
     else
         msg.info('khong con phu de nao tai duoc, tat phu de')
         mp.set_property('sid', 'no')
-        mp.osd_message('Không tải được phụ đề nào', 3)
+        mp.osd_message(limited and 'YouTube 429, chờ 120 giây trước khi thử lại' or 'Không tải được phụ đề nào', 3)
     end
 end
 
