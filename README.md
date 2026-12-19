@@ -34,6 +34,15 @@ brew install deus0ww/tap/mpv
 Bản này xung đột với cask `stolendata-mpv`, gỡ cask đó trước nếu đã cài. Bản build được tối ưu cho CPU
 của chính máy đang cài nên không chép sang máy khác được.
 
+### Ghi chú cho macOS và MacBook M1
+
+- Kiểm tra thư mục đang dùng bằng `echo "${MPV_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/mpv}"`. Sao lưu trước khi cập nhật. Nếu từng thêm `[youtube-auto-brave]` thủ công vào `mpv.conf`, bỏ khối cũ vì cấu hình mới đã có trong `profiles.conf`.
+- Đăng nhập YouTube trong Brave. Khi mở link YouTube trên macOS, yt-dlp sẽ đọc cookie từ Brave, kể cả với video công khai. macOS có thể hỏi quyền Keychain. Nếu không dùng Brave hoặc muốn tự chọn từng lần, bỏ khối `[youtube-auto-brave]` trong `profiles.conf`.
+- Thử `mpv "https://www.youtube.com/watch?v=ZBHTd3WU2To"`. Profile tự động nhận `youtube.com`, `www.youtube.com`, `m.youtube.com`, `music.youtube.com` và `youtu.be`. Khi chuyển sang tệp cục bộ hay trang khác, mpv khôi phục tùy chọn trước đó.
+- [ytproxy và cách đo HLS trên M1](https://github.com/KenShinNguyen/mpv-http-ytproxy/tree/feat/youtube-hls-prefetch#macos-m1) được cập nhật riêng. Giữ thư mục `scripts/http-ytproxy` và khóa riêng trên máy. Không ép mã 616 khi yt-dlp không liệt kê định dạng này.
+
+Để tạo ZIP cập nhật từ bản clone, chạy `python3 tools/update/package.py` trong thư mục kho rồi giải nén `mpv-M1.zip` bên ngoài thư mục cấu hình. Thoát mpv, chạy `Update-mpv.command` trong gói đã giải nén. Script nâng cấp mpv qua Homebrew trên Apple Silicon, sao lưu và cập nhật 11 tệp đã liệt kê trong `tools/update/changes.txt`. Với Windows 10 x64, thêm `--player <thư-mục-chứa-mpv.exe>` theo bản ghi trong `tools/update/README-Win10.txt`.
+
 ## Điểm nổi bật
 
 - **gpu-api tự động theo hệ điều hành** (chế độ auto của mpv): Windows → `d3d11`, Linux → `vulkan`, macOS → `vulkan` qua MoltenVK, kèm HDR trên màn hình EDR (profile `macos` trong `profiles.conf`).
@@ -154,9 +163,8 @@ hay stderr của yt-dlp vào log của script, nhưng mpv, FFmpeg hoặc script 
 có thể ghi chúng. Chỉ chia sẻ vài dòng liên quan sau khi che cookie, URL media
 có chữ ký và đường dẫn hồ sơ cá nhân.
 
-Windows giữ mặc định lấy cookie từ Firefox. macOS/Linux không bắt buộc phải có
-Brave để xem video công khai. Với video cần tài khoản và Brave đã có phiên
-đăng nhập, chạy riêng `mpv --profile=youtube-brave "<URL>"`. Không đưa
+Windows giữ mặc định lấy cookie từ Firefox. macOS tự chọn Brave cho YouTube.
+Trên Linux hoặc khi đã tắt tự động, đăng nhập Brave rồi chạy `mpv --profile=youtube-brave "<URL>"`. Không đưa
 cookie hoặc đường dẫn profile cá nhân vào repo.
 
 **Nguyên nhân 2 — script proxy tự thêm (VD `http-ytproxy`).** Nếu log có:

@@ -1,0 +1,11 @@
+input.conf
+profiles.conf
+script-opts/auto-quality.conf
+script-opts/quality-menu.conf
+script-opts/reload.conf
+scripts/auto-quality.lua
+scripts/pip.lua
+scripts/protocol_hook.lua
+scripts/quality-menu.lua
+scripts/reload.lua
+scripts/ytsub.lua
