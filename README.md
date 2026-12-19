@@ -99,6 +99,12 @@ Downmix. Crossfeed và Rubberband vẫn giữ nguyên. Khi dùng `Alt+y`, nếu 
 một trong hai bản phụ đề VTT (bản gốc và ngôn ngữ `source_lang`, mặc định là
 tiếng Anh), mpv nạp bản đó làm phụ đề chính.
 
+### Auto Audio cho YouTube
+
+`scripts/youtube-auto-audio.lua` ưu tiên bản gốc theo nhãn của yt-dlp, sau đó đến tiếng Anh và tiếng Việt. Trong từng nhóm, giữ thứ tự chất lượng của yt-dlp, thử video và tiếng rời trước rồi đến bản có tiếng như HLS. Nếu thiếu cả ba lựa chọn, script ưu tiên bản không ghi nhãn dubbed hoặc mô tả âm thanh, cuối cùng dùng lựa chọn mặc định để vẫn phát được. Nhãn thiếu hoặc sai có thể làm mpv chọn nhầm tiếng.
+
+Script áp dụng cho link YouTube với cấu hình mặc định của kho. Định dạng cụ thể đặt bằng `--ytdl-format` hoặc menu chất lượng vẫn được ưu tiên. Tệp cục bộ giữ nguyên `alang`. Để tắt, chuyển tệp Lua này ra ngoài thư mục scripts và mở lại mpv. Chạy `python3 tests/youtube_audio_formats.py` với yt-dlp và LuaJIT để thử ngoại tuyến.
+
 ## Kiểm tra cấu hình
 
 mpv không báo lỗi khi cấu hình sai — nó chỉ ghi một dòng vào log rồi bỏ qua, nên
