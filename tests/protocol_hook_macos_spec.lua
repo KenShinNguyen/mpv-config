@@ -119,5 +119,56 @@ do
           'rejected: ' .. joined(stub.rejected) .. ' spawned: ' .. joined(stub.spawned))
 end
 
+io.write('== YouTube qua mpv:// tren macOS: dung cookie Brave ==\n')
+-- profile youtube-auto-brave xet `path`, ma path cua link tu trinh duyet la
+-- mpv://..., nen profile khong bat va YouTube chan yt-dlp ("Sign in to confirm
+-- you're not a bot"). protocol_hook phai tu gan cookie cho link YouTube.
+do
+    local YT = 'https://www.youtube.com/watch?v=Gp4enubGxJk'
+    local function local_raw()
+        return stub.props['file-local-options/ytdl-raw-options'] or {}
+    end
+    local function clear_local()
+        for k in pairs(stub.props) do
+            if k:match('^file%-local%-options/') then stub.props[k] = nil end
+        end
+    end
+    stub.props['ytdl-raw-options'] = { ['sub-lang'] = 'vi.*,en.*' }
+    for _, form in ipairs({ 'mpv://play/', 'play/', 'mpv://mpvy/', 'mpvy/' }) do
+        clear_local()
+        open(form .. b64url(YT) .. '/?referer=' .. b64url('https://www.youtube.com/'))
+        check(form .. ' YouTube -> cookies-from-browser=brave, giu sub-lang',
+              local_raw()['cookies-from-browser'] == 'brave' and local_raw()['sub-lang'] == 'vi.*,en.*'
+                  and stub.props['stream-open-filename'] == YT,
+              'raw: ' .. joined({ local_raw()['cookies-from-browser'] or 'nil' }))
+    end
+    clear_local()
+    open('mpv://play/' .. b64url('https://example.com/video.mp4'))
+    check('link khong phai YouTube: khong them cookie', local_raw()['cookies-from-browser'] == nil)
+
+    -- Muc xep sau trong batch: cookie, va ca proxy neu co, di theo tung muc.
+    local queued = {}
+    local real_native = stub.mp.command_native
+    stub.mp.command_native = function(t)
+        if t[1] == 'loadfile' then queued[#queued + 1] = t; return true end
+        return real_native(t)
+    end
+    clear_local()
+    open('mpv://play/' .. b64url('https://example.com/a.mp4 ' .. YT))
+    local o = (queued[1] or {})[5] or {}
+    check('muc YouTube xep sau: ytdl-raw-options-append=cookies-from-browser=brave',
+          o['ytdl-raw-options-append'] == 'cookies-from-browser=brave', tostring(o['ytdl-raw-options-append']))
+    queued = {}
+    clear_local()
+    open('mpv://mpv69/' .. b64url('https://example.com/a.mp4 ' .. YT))
+    o = (queued[1] or {})[5] or {}
+    local s = o['ytdl-raw-options'] or ''
+    check('proxy + cookie: gop thanh mot ytdl-raw-options, giu sub-lang',
+          s:find('cookies-from-browser=%5%brave', 1, true) and s:find('proxy=%21%http://127.0.0.1:9966', 1, true)
+              and s:find('sub-lang=%9%vi.*,en.*', 1, true) and o['ytdl-raw-options-append'] == nil, s)
+    stub.mp.command_native = real_native
+    stub.props['ytdl-raw-options'] = nil
+end
+
 io.write(string.format('\nprotocol_hook_macos_spec: %d pass, %d fail\n', pass, fail))
 os.exit(fail == 0 and 0 or 1)
