@@ -203,6 +203,11 @@ protocol handler, nghĩa là **URL đi thẳng từ trình duyệt vào script**
 ngoài trong script đều chạy bằng argv (`run` của mpv thực thi trực tiếp, không
 qua shell), và URL được lọc ngay tại `on_load` hook.
 
+Link và phụ đề (`subs=`) phải là link mạng (`https`, `http`, `ytdl`, `hls`, `dash`,
+`httpstream`, `rtmp(s)`, `rtsp(s)`, `srt`). Đường dẫn trên máy, `file://` và đường dẫn chia
+sẻ mạng kiểu `//máy/share` bị từ chối: trên Windows, chỉ cần mở đường dẫn kiểu đó là máy có
+thể gửi hash mật khẩu sang máy lạ.
+
 Một tuỳ chọn cần biết: `mpv://...?app=<base64>` cho phép trang web chỉ định
 chương trình để mở link. Tính năng này **mặc định tắt**; muốn dùng phải liệt kê
 cụ thể trong `allowed_apps` ở
