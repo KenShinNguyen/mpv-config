@@ -84,8 +84,12 @@ local function next_track(tracks, limited)
     return nil
 end
 
+-- mpv 0.42+ tai mang bang libcurl nen dong "HTTP error 429" den tu 'curl';
+-- ban cu hon (hoac --curl-enabled=no) van la 'ffmpeg'.
+local http_log = {ffmpeg = true, curl = true}
+
 local function on_log(e)
-    if e.prefix == 'ffmpeg' and e.text:find('HTTP error 429', 1, true) then
+    if http_log[e.prefix] and e.text:find('HTTP error 429', 1, true) then
         last429 = mp.get_time()
         return
     end
