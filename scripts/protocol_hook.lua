@@ -12,6 +12,8 @@
 --   6. Khong ghi URL, argv hay stderr cua chuong trinh ngoai vao log.
 --   7. Batch nhieu link (Handlers Helper) duoc kiem tra tung link, khong
 --      bi tu choi vi dau cach giua cac link; mpvy nhan ca batch.
+--   8. safe_link(): link va phu de tu trinh duyet phai co scheme mang trong
+--      LINK_SCHEMES; khong mo file tren may hay duong dan UNC (//may/share).
 --
 -- SHELL INJECTION -- vi sao phai doi:
 -- Script nay la handler cho scheme mpv://, tuc URL den THANG TU TRINH DUYET.
@@ -38,6 +40,8 @@ local options = {
     -- trang web quyet dinh, nen neu khong gioi han thi bat ky trang nao cung
     -- chay duoc chuong trinh bat ky tren may.
     allowed_apps = '',
+    -- mpv chi duoc mo ra de tai (action ytdl) thi tu thoat khi tai xong.
+    quit_after_ytdl = true,
 }
 
 opts.read_options(options, "protocol_hook")
@@ -298,6 +302,26 @@ local function safe_url(url, what)
     -- duoc lenh tuy y du khong he co shell.
     if url:sub(1, 1) == '-' then
         return nil, what..' bat dau bang "-" nen se bi hieu la option'
+    end
+    return url
+end
+
+-- Link tu trang web chi duoc tro ra mang. Khong co scheme (hoac file://) thi
+-- mpv hieu la duong dan tren may; tren Windows '//may-la/share/a.mkv' con lam
+-- may tu dang nhap SMB vao may la, lo hash mat khau. edl://, memory://,
+-- lavf://... boc duoc duong dan file ben trong nen cung khong co trong day.
+local LINK_SCHEMES = {
+    http=true, https=true, ytdl=true,
+    hls=true, dash=true, httpstream=true,               -- streamlink
+    rtmp=true, rtmps=true, rtsp=true, rtsps=true, srt=true,
+}
+
+local function safe_link(url, what)
+    local ok, why = safe_url(url, what)
+    if not ok then return nil, why end
+    local scheme = url:match('^(%a[%w+.-]*)://[^/]')
+    if not scheme or not LINK_SCHEMES[scheme:lower()] then
+        return nil, (what or 'URL')..' khong phai link mang duoc phep'
     end
     return url
 end
@@ -588,8 +612,10 @@ end
 
 local function gallery(url, referer)
     local es, urls, result = exec2({"gallery-dl", "-g", url})
-    if (es < 0) or (urls == nil) or (urls == "") then
+    if es ~= 0 or not urls or urls == '' then
         msg.error("failed to get album list.")
+        mp.osd_message('gallery-dl: khong lay duoc danh sach anh', 4)
+        return
     end
     mp.commandv("loadlist", "memory://" .. urls)
 end
@@ -666,7 +692,7 @@ local function piper(url, opts, proxy, hls)
         local out = {}
         if p and p.status == 0 and p.stdout then
             for line in p.stdout:gmatch('[^\r\n]+') do
-                local ok, why = safe_url(line, 'URL tu yt-dlp')
+                local ok, why = safe_link(line, 'URL tu yt-dlp')
                 if ok then
                     out[#out + 1] = ok
                 else
@@ -788,7 +814,7 @@ mp.add_hook("on_load", 1, function()
         -- "calc.exe" hay "&&" khong phai link, va ca batch bi tu choi.
         local links = {}
         for link in url:gmatch('%S+') do
-            local ok2, why2 = safe_url(link, 'URL da giai ma')
+            local ok2, why2 = safe_link(link, 'URL da giai ma')
             if not ok2 then
                 reject(why2)
                 return
@@ -798,14 +824,6 @@ mp.add_hook("on_load", 1, function()
         if #links == 0 then
             reject('URL da giai ma rong')
             return
-        end
-        if #links > 1 then
-            for _, link in ipairs(links) do
-                if not link:match('^%a[%w+.-]*://') then
-                    reject('batch co phan tu khong phai URL')
-                    return
-                end
-            end
         end
         url = table.concat(links, ' ')
 
@@ -819,6 +837,15 @@ mp.add_hook("on_load", 1, function()
                 reject(why3)
                 return
             end
+        end
+        local subs
+        if qs['subs'] then
+            local ok4, why4 = safe_link(atobUrl(qs['subs']), 'phu de')
+            if not ok4 then
+                reject(why4)
+                return
+            end
+            subs = ok4
         end
         if qs['autopip'] then
             autopip = true
@@ -868,7 +895,7 @@ mp.add_hook("on_load", 1, function()
                 end
                 if audio then opts.vid = 'no' end
                 if first and start then opts.start = start end
-                if first and qs.subs then opts['sub-files-append'] = atobUrl(qs.subs) end
+                if first and subs then opts['sub-files-append'] = subs end
                 return opts
             end
             if ipcMode == false then
@@ -928,7 +955,7 @@ mp.add_hook("on_load", 1, function()
             -- mpv nay chi duoc mo de tai (playlist chi co link mpv:// nay):
             -- giu cua so de hien OSD, tai xong thi tu thoat.
             if mp.get_property_number('playlist-count', 1) <= 1 then
-                downloads.quit_after = true
+                downloads.quit_after = options.quit_after_ytdl
                 mp.set_property('idle', 'yes')
                 mp.set_property('force-window', 'yes')
             end

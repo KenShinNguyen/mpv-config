@@ -129,6 +129,50 @@ local spawned = dispatch('play', REAL, '?app=' .. b64url('calc.exe'))
 check('app tuy y bi chan khi allowed_apps rong',
       not flat(spawned):find('calc.exe', 1, true), flat(spawned))
 
+io.write('== Link phai la link mang: khong mo file tren may hay UNC ==\n')
+for _, action in ipairs({ 'play', 'mpvy', 'mpvp', 'stream', 'ytdl', 'mg' }) do
+    for _, link in ipairs({ '//evil.example/share/a.mkv', '/etc/passwd', 'C:/a.mkv',
+        'file:///etc/passwd', 'file://evil.example/share/a.mkv', 'https:///a', 'calc.exe',
+        'edl:////evil.example/share/a.mkv', 'memory://a', 'ytdl:////evil.example/a' }) do
+        local spawned = dispatch(action, link)
+        check(action .. ' <- ' .. link, #stub.rejected == 1 and #spawned == 0
+            and stub.props['stream-open-filename']:find('^mpv://') ~= nil, flat(spawned))
+    end
+end
+for _, link in ipairs({ 'HTTPS://a.b/v.mp4', 'http://a.b/v.mp4', 'ytdl://dQw4w9WgXcQ', 'rtmp://a.b/live' }) do
+    dispatch('play', link)
+    check('play nhan ' .. link, stub.props['stream-open-filename'] == link, table.concat(stub.rejected, ' | '))
+end
+for _, link in ipairs({ 'hls://https://a.b/x.m3u8', 'hls://a.b/x.m3u8' }) do
+    check('stream nhan ' .. link, flat(dispatch('stream', link)):find(link, 1, true) ~= nil,
+        table.concat(stub.rejected, ' | '))
+end
+for _, sub in ipairs({ '//evil.example/share/a.srt', 'file:///etc/passwd', '/etc/passwd' }) do
+    dispatch('play', REAL, '?subs=' .. b64url(sub))
+    check('subs <- ' .. sub, #stub.rejected == 1
+        and stub.props['stream-open-filename']:find('^mpv://') ~= nil
+        and stub.props['file-local-options/sub-files'] == nil)
+end
+
+io.write('== mg: thieu gallery-dl hoac loi thi dung gon, khong loi Lua ==\n')
+do
+    local utils, loaded = require('mp.utils'), 0
+    local subprocess, commandv = utils.subprocess, stub.mp.commandv
+    stub.mp.commandv = function(...)
+        if ... == 'loadlist' then loaded = loaded + 1 end
+        return commandv(...)
+    end
+    for _, r in ipairs({ {status = -1}, {status = 1, stdout = ''}, {status = 1, stdout = 'https://a.b/1.jpg\n'} }) do
+        utils.subprocess = function() return r end
+        local ok, err = pcall(dispatch, 'mg', 'https://a.b/')
+        check('mg loi status=' .. r.status, ok and loaded == 0 and #stub.rejected == 1, err)
+    end
+    utils.subprocess = function() return {status = 0, stdout = 'https://a.b/1.jpg\n'} end
+    dispatch('mg', 'https://a.b/')
+    check('mg thanh cong van loadlist', loaded == 1)
+    utils.subprocess, stub.mp.commandv = subprocess, commandv
+end
+
 io.write('== Batch tu Handlers Helper: nhieu link noi bang dau cach ==\n')
 -- Handlers Helper gom nhieu link (giu chuot phai / Option+click) roi gui ca
 -- batch trong MOT payload, noi bang dau cach, kem referer. Truoc day ca batch
