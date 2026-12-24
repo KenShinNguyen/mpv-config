@@ -41,7 +41,7 @@ của chính máy đang cài nên không chép sang máy khác được.
 - Thử `mpv "https://www.youtube.com/watch?v=ZBHTd3WU2To"`. Profile tự động nhận `youtube.com`, `www.youtube.com`, `m.youtube.com`, `music.youtube.com` và `youtu.be`. Khi chuyển sang tệp cục bộ hay trang khác, mpv khôi phục tùy chọn trước đó.
 - [ytproxy và cách đo HLS trên M1](https://github.com/KenShinNguyen/mpv-http-ytproxy/tree/feat/youtube-hls-prefetch#macos-m1) được cập nhật riêng. Giữ thư mục `scripts/http-ytproxy` và khóa riêng trên máy. Không ép mã 616 khi yt-dlp không liệt kê định dạng này.
 
-Để tạo ZIP cập nhật từ bản clone, chạy `python3 tools/update/package.py` trong thư mục kho rồi giải nén `mpv-M1.zip` bên ngoài thư mục cấu hình. Thoát mpv, chạy `Update-mpv.command` trong gói đã giải nén. Script nâng cấp mpv qua Homebrew trên Apple Silicon, sao lưu và cập nhật 11 tệp đã liệt kê trong `tools/update/changes.txt`. Với Windows 10 x64, thêm `--player <thư-mục-chứa-mpv.exe>` theo bản ghi trong `tools/update/README-Win10.txt`.
+Để tạo ZIP cập nhật từ bản clone, chạy `python3 tools/update/package.py` trong thư mục kho rồi giải nén `mpv-M1.zip` bên ngoài thư mục cấu hình. Thoát mpv, chạy `Update-mpv.command` trong gói đã giải nén. Script nâng cấp mpv qua Homebrew trên Apple Silicon, sao lưu rồi cập nhật mọi tệp cấu hình đã đổi. Tệp trùng một phiên bản cũ trong lịch sử git được ghi đè, tệp bạn tự sửa được hỏi trước. Vì vậy bản clone phải có đủ lịch sử. Nếu là shallow clone, chạy `git fetch --unshallow` trước. Với Windows 10 x64, thêm `--player <thư-mục-chứa-mpv.exe>` theo bản ghi trong `tools/update/README-Win10.txt`.
 
 ## Điểm nổi bật
 

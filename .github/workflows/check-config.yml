@@ -40,3 +40,26 @@ jobs:
 
       - name: Chạy test
         run: python3 tools/check-tests.py
+
+  # Chạy trình cập nhật thật trên bản cài giả lập từ commit a006a1e.
+  check-update:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # package.py cần lịch sử đầy đủ để nhận ra mọi phiên bản cũ.
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Đóng gói và cập nhật bản cài giả lập
+        run: python tests/update_install.py
+        env:
+          PYTHONUTF8: '1'

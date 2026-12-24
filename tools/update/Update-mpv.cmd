@@ -1,6 +1,8 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
+rem Started from PowerShell 7, this variable hides Get-FileHash from powershell.exe.
+set "PSModulePath="
 set "ROOT=D:\mpv"
 set "SRC=%~dp0"
 set "CFG=%ROOT%\portable_config"
@@ -21,9 +23,9 @@ echo Player     "%ROOT%\mpv.exe"
 echo Config     "%CFG%"
 echo Backup     "%BACK%"
 echo.
-echo Close mpv. This updates the player and overwrites matching configuration files.
-echo Custom settings in the replaced files will be in the backup.
-choice /C YN /N /M "Install mpv x64 and config a006a1e? [Y/N] "
+echo Close mpv. This updates the player and every configuration file that changed.
+echo You will be asked before a file you edited is overwritten. A backup is made first.
+choice /C YN /N /M "Install mpv x64 and config @COMMIT@? [Y/N] "
 if errorlevel 2 exit /b 0
 if not errorlevel 1 exit /b 1
 powershell.exe -NoProfile -NonInteractive -Command "if (Get-Process -Name mpv -ErrorAction SilentlyContinue) {exit 1}"
@@ -32,6 +34,8 @@ if errorlevel 1 goto running
 if errorlevel 1 goto unsupported
 if exist "%BACK%" goto fail
 mkdir "%BACK%\player" || goto fail
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SRC%update-config.ps1" plan
+if errorlevel 1 goto unplanned
 robocopy "%ROOT%" "%BACK%\player" mpv.exe mpv.com d3dcompiler_43.dll /R:1 /W:1 /NJH /NJS
 if errorlevel 8 goto fail
 if not exist "%BACK%\player\mpv.exe" goto fail
@@ -44,22 +48,9 @@ robocopy "%SRC%player" "%ROOT%" mpv.exe mpv.com d3dcompiler_43.dll /IS /IT /R:1 
 if errorlevel 8 goto recovery
 "%ROOT%\mpv.com" --no-config --version | findstr /L /C:"mpv v0.42.0-269-gafd386480"
 if errorlevel 1 goto recovery
-if not exist "%CFG%\mpv.conf" goto full
-if not exist "%CFG%\profiles.conf" goto full
-if not exist "%CFG%\scripts\uosc\main.lua" goto full
-if not exist "%CFG%\scripts\protocol_hook.lua" goto full
-echo Existing mpv-config detected. Updating 11 files and adding missing dependencies.
-robocopy "%SRC%config" "%CFG%" /E /XJ /XC /XN /XO /R:1 /W:1 /NJH /NJS
-if errorlevel 8 goto recovery
-robocopy "%SRC%changes" "%CFG%" /E /XJ /IS /IT /R:1 /W:1 /NJH /NJS
-if errorlevel 8 goto recovery
-goto verify
-:full
-echo Installing the complete configuration.
-robocopy "%SRC%config" "%CFG%" /E /XJ /IS /IT /R:1 /W:1 /NJH /NJS
-if errorlevel 8 goto recovery
-:verify
-powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; foreach($line in (Get-Content -LiteralPath (Join-Path $env:SRC 'SHA256.txt'))){ $pair=$line -split '  ',2; $part=$pair[1] -split '\\',2; if($part[0] -eq 'player'){$base=$env:ROOT} elseif($part[0] -eq 'changes'){$base=$env:CFG} else {continue}; if ((Get-FileHash -LiteralPath (Join-Path $base $part[1]) -Algorithm SHA256).Hash -ne $pair[0]) {throw $line} }"
+powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; foreach($line in (Get-Content -LiteralPath (Join-Path $env:SRC 'SHA256.txt'))){ $pair=$line -split '  ',2; $part=$pair[1] -split '\\',2; if($part[0] -ne 'player'){continue}; if ((Get-FileHash -LiteralPath (Join-Path $env:ROOT $part[1]) -Algorithm SHA256).Hash -ne $pair[0]) {throw $line} }"
+if errorlevel 1 goto recovery
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%SRC%update-config.ps1" apply
 if errorlevel 1 goto recovery
 echo.
 echo UPDATE OK. Open mpv and check Video - Presets - Auto.
@@ -74,6 +65,9 @@ echo Close all mpv windows and try again.
 goto fail
 :broken
 echo Package incomplete or checksum failed. Extract the whole ZIP first.
+goto fail
+:unplanned
+echo Could not compare the configuration. Original files unchanged.
 goto fail
 :unsupported
 echo New player did not pass the version check. Original files unchanged.
