@@ -3,6 +3,12 @@
 set -euo pipefail
 umask 077
 stop() { printf '\nDừng: %s\n' "$*" >&2; exit 1; }
+sha256() { shasum -a 256 | cut -c 1-64; }
+# versions.txt băm tệp văn bản sau khi bỏ CR, nên bản CRLF cũng khớp.
+released() {
+    grep -Fxq "$(sha256 < "$1")  $2" versions.txt ||
+        grep -Fxq "$(LC_ALL=C tr -d '\r' < "$1" | sha256)  $2" versions.txt
+}
 cd "$(dirname "$0")"
 pkg=$(pwd -P)
 [[ $(uname -s) == Darwin && $(uname -m) == arm64 ]] || stop "Cần macOS Apple Silicon. Hãy dùng Terminal chạy native ARM64."
@@ -45,7 +51,7 @@ for name in $casks; do
 done
 [[ $found == 1 ]] || stop "Phát hiện $found bản mpv. Hãy kiểm tra brew list --versions | grep mpv. Không cài thêm bản khác."
 printf 'Homebrew: %s (%s)\nCấu hình: %s\n' "$token" "$kind" "$cfg"
-echo "Cập nhật 11 tệp và thêm thành phần còn thiếu. Giữ mpv.conf và protocol_hook.conf hiện có."
+echo "Cập nhật mọi tệp cấu hình đã đổi và thêm tệp còn thiếu. Hỏi trước khi ghi đè tệp bạn tự sửa."
 echo 'Sao lưu cấu hình trước khi nâng cấp. Homebrew có thể cập nhật các thư viện phụ thuộc.'
 printf 'Gõ Y rồi Return để tiếp tục: '
 read -r answer
@@ -57,7 +63,8 @@ mkdir "$stage"
 if [[ -d "$cfg" ]]; then
     cp -pRP "$cfg/." "$stage/"
 fi
-while IFS= read -r f; do
+added=0 updated=0 kept=0
+while IFS= read -r f <&3; do
     dest="$stage/$f"
     part="$dest"
     while [[ "$part" != "$stage" ]]; do
@@ -66,11 +73,24 @@ while IFS= read -r f; do
     done
     if [[ -e "$dest" ]]; then
         [[ -f "$dest" ]] || stop "Đường dẫn bị trùng: $f"
-        if ! grep -Fxq "$f" changes.txt; then continue; fi
+        if cmp -s "config/$f" "$dest"; then continue; fi
+        if ! released "$dest" "$f"; then
+            printf 'Bạn đã sửa %s. Ghi đè bằng bản mới? [y/N] ' "$f"
+            read -r answer || answer=
+            if [[ $answer != Y && $answer != y ]]; then
+                echo "  Giữ bản của bạn. Bản mới: $pkg/config/$f"
+                kept=$((kept+1))
+                continue
+            fi
+        fi
+        updated=$((updated+1))
+    else
+        added=$((added+1))
     fi
     mkdir -p "$(dirname "$dest")"
     cp -p "config/$f" "$dest"
-done < files.txt
+done 3< files.txt
+echo "Cấu hình: $added tệp mới, $updated tệp cập nhật, $kept tệp giữ nguyên theo ý bạn."
 chmod u+x "$stage/scripts/uosc/bin/ziggy-darwin"
 echo "Đang cập nhật $token..."
 "$brew" upgrade "--$kind" "$token" || stop "Homebrew chưa cập nhật thành công. Chưa thay cấu hình."
