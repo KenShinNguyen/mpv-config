@@ -1,6 +1,8 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
+rem Started from PowerShell 7, this variable hides Get-FileHash from powershell.exe.
+set "PSModulePath="
 set "ROOT=D:\mpv"
 set "SRC=%~dp0"
 set "CFG=%ROOT%\portable_config"
