@@ -85,7 +85,9 @@ def update(package, home, cfg, answers):
         env = {k: v for k, v in os.environ.items() if k not in ('MPV_HOME', 'XDG_CONFIG_HOME')}
         env['HOME'] = str(home)
         env['PATH'] = str(fake) + os.pathsep + env['PATH']
-    result = subprocess.run(command, input=''.join(a + '\n' for a in answers).encode(), env=env,
+    # choice.exe chỉ đọc một phím Y, các câu hỏi sau đọc cả dòng.
+    keys = 'Y' + ('' if WIN else '\n') + ''.join(a + '\n' for a in answers)
+    result = subprocess.run(command, input=keys.encode(), env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
     output = result.stdout.decode('utf-8', 'replace')
     print(output)
@@ -121,7 +123,7 @@ def main():
         (cfg / 'mpv.conf').write_bytes(crlf)
         changed = differing(package, cfg)
         check('scripts/sub-fallback.lua' in changed, 'bản cài giả lập phải cũ hơn gói')
-        output, backup = update(package, home, cfg, ['Y'])
+        output, backup = update(package, home, cfg, [])
         check('[y/N]' not in output, 'hỏi về tệp người dùng chưa sửa')
         check(not differing(package, cfg), 'còn tệp khác gói: %s' % differing(package, cfg))
         check((backup / 'mpv.conf').read_bytes() == crlf, 'thiếu bản sao mpv.conf')
@@ -135,7 +137,7 @@ def main():
         kept, replaced = (cfg / 'input.conf').read_bytes(), (cfg / 'mpv.conf').read_bytes()
         (cfg / 'scripts/pip.lua').unlink()
         (cfg / 'scripts/mine.lua').write_bytes(mine)
-        output, backup = update(package, home, cfg, ['Y', 'n', 'y'])
+        output, backup = update(package, home, cfg, ['n', 'y'])
         check(output.count('[y/N]') == 2, 'phải hỏi đúng hai tệp')
         check(differing(package, cfg) == ['input.conf'], 'sai tệp: %s' % differing(package, cfg))
         check((cfg / 'input.conf').read_bytes() == kept, 'input.conf tự sửa bị thay đổi')

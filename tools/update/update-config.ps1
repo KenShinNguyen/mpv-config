@@ -41,8 +41,12 @@ if ($Mode -eq 'plan') {
         $hash = Get-Hash $dest
         if ($hash -eq (Get-Hash (Join-Path $new $file))) { continue }
         if (-not $known["$hash  $file"] -and -not $known["$(Get-HashWithoutCR $dest)  $file"]) {
-            $answer = Read-Host "You edited $file. Overwrite it with the new version? [y/N]"
-            if ($answer -ne 'y') {
+            Write-Host -NoNewline "You edited $file. Overwrite it with the new version? [y/N] "
+            # Drop keys pressed earlier, such as Enter after the Y/N menu, so they do not answer here.
+            if (-not [Console]::IsInputRedirected) {
+                while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) }
+            }
+            if ((Read-Host) -ne 'y') {
                 Write-Host "  Kept. The new version is in $(Join-Path $new $file)"
                 $kept++
                 continue
