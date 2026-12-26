@@ -1,0 +1,27 @@
+# Tuỳ chỉnh riêng của bạn. mpv.conf nạp local.conf sau cùng, nên giá trị ở đây
+# được ưu tiên. Trình cập nhật và git không bao giờ ghi đè local.conf.
+#
+# Trình cập nhật tự tạo local.conf từ tệp mẫu này. Nếu cài bằng git clone:
+#   cp local.conf.example local.conf
+#
+# Bỏ dấu # ở dòng cần dùng. Tuỳ chọn chung phải đặt trước mọi dòng [profile].
+
+#volume=80
+#sub-font-size=44
+#slang=en,eng,vi,vie
+
+# Mạng yếu: đọc trước nhiều hơn (tốn thêm RAM).
+#demuxer-max-bytes=1GiB
+
+# Link mpv:// từ trình duyệt: không đọc cookie (mặc định trên macOS là Brave).
+#script-opts-append=protocol_hook-youtube_cookies=no
+
+# Để đổi một profile trong profiles.conf, viết lại tên profile rồi đặt giá trị mới.
+
+# Windows: lấy cookie từ trình duyệt khác Firefox.
+#[windows]
+#ytdl-raw-options-append=cookies-from-browser=edge
+
+# macOS: không tự đọc cookie Brave khi mở YouTube.
+#[youtube-auto-brave]
+#profile-cond=false

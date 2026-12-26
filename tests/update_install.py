@@ -127,6 +127,8 @@ def main():
         check('[y/N]' not in output, 'hỏi về tệp người dùng chưa sửa')
         check(not differing(package, cfg), 'còn tệp khác gói: %s' % differing(package, cfg))
         check((backup / 'mpv.conf').read_bytes() == crlf, 'thiếu bản sao mpv.conf')
+        check((cfg / 'local.conf').read_bytes() == (cfg / 'local.conf.example').read_bytes(),
+              'chưa tạo local.conf')
 
         print('== Từ chối input.conf, đồng ý mpv.conf, thiếu một tệp, có script riêng ==')
         install_base(cfg)
@@ -137,11 +139,13 @@ def main():
         kept, replaced = (cfg / 'input.conf').read_bytes(), (cfg / 'mpv.conf').read_bytes()
         (cfg / 'scripts/pip.lua').unlink()
         (cfg / 'scripts/mine.lua').write_bytes(mine)
+        (cfg / 'local.conf').write_bytes(mine)
         output, backup = update(package, home, cfg, ['n', 'y'])
         check(output.count('[y/N]') == 2, 'phải hỏi đúng hai tệp')
         check(differing(package, cfg) == ['input.conf'], 'sai tệp: %s' % differing(package, cfg))
         check((cfg / 'input.conf').read_bytes() == kept, 'input.conf tự sửa bị thay đổi')
         check((cfg / 'scripts/mine.lua').read_bytes() == mine, 'script riêng bị thay đổi')
+        check((cfg / 'local.conf').read_bytes() == mine, 'local.conf bị ghi đè')
         check((backup / 'mpv.conf').read_bytes() == replaced, 'thiếu bản sao mpv.conf tự sửa')
         if WIN:
             shutil.rmtree(cfg.parent)

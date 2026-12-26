@@ -9,6 +9,8 @@
 --      executable "mkdir" (trên Windows mkdir là builtin của cmd.exe).
 --   3. sub-add dùng mp.commandv thay vì nối chuỗi, để đường dẫn có dấu cách
 --      (C:\Users\Ten Co Dau\...) không làm hỏng lệnh.
+--   4. Truyền cookie và proxy trong ytdl-raw-options của mpv cho yt-dlp, nếu
+--      không thì video phát được mà phụ đề bị YouTube chặn.
 
 local utils = require('mp.utils')
 local log = require('mp.msg')
@@ -65,6 +67,18 @@ local function cached(path)
     return stat and stat.is_file and stat.size > 0
 end
 
+-- Đọc lúc tải, vì profile và protocol_hook đặt giá trị này riêng cho từng file.
+local function access_args()
+    local raw, args = mp.get_property_native("ytdl-raw-options") or {}, {}
+    for _, name in ipairs({"cookies-from-browser", "cookies", "proxy"}) do
+        if raw[name] and raw[name] ~= "" then
+            table.insert(args, "--" .. name)
+            table.insert(args, raw[name])
+        end
+    end
+    return args
+end
+
 local function load_autosub(lang, id, primary)
     local base = utils.join_path(options.cache_dir, id)
     local file = base .. "." .. lang .. ".vtt"
@@ -76,10 +90,13 @@ local function load_autosub(lang, id, primary)
             return false
         end
         local path = mp.get_property_native('user-data/mpv/ytdl/path') or 'yt-dlp'
+        local args = {path, "--skip-download", "--sub-langs", lang, "--sub-format", "vtt",
+            "--write-auto-subs", "--retries", "0", "-o", base}
+        for _, arg in ipairs(access_args()) do table.insert(args, arg) end
+        table.insert(args, "--")
+        table.insert(args, id)
         local result = mp.command_native({
-            name = "subprocess", capture_stderr = true, capture_stdout = true,
-            args = {path, "--skip-download", "--sub-langs", lang, "--sub-format", "vtt",
-                "--write-auto-subs", "--retries", "0", "-o", base, "--", id}
+            name = "subprocess", capture_stderr = true, capture_stdout = true, args = args
         })
         if result and result.status ~= 0 and (result.stderr or ""):match("HTTP Error 429") then
             mp.set_property_native(cooldown, mp.get_time() + 120)

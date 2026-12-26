@@ -7,7 +7,8 @@ import zipfile
 
 here = Path(__file__).resolve().parent
 root = here.parents[1]
-config = ('scripts', 'fonts', 'shaders', 'script-opts', 'mpv.conf', 'profiles.conf', 'input.conf')
+config = ('scripts', 'fonts', 'shaders', 'script-opts', 'mpv.conf', 'profiles.conf', 'input.conf',
+          'local.conf.example')
 
 
 def git(*args, **kwargs):

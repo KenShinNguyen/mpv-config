@@ -28,6 +28,8 @@ Trình cập nhật so từng tệp cấu hình với gói:
 - Tệp trùng một phiên bản cũ của kho (SHA-256 trong versions.txt) được ghi đè.
 - Tệp khác mọi phiên bản cũ là tệp bạn tự sửa. Trình cập nhật hỏi trước khi ghi đè.
 Nếu giữ bản của bạn, bản mới nằm trong thư mục config của gói để so sánh và chép tay.
+Tùy chỉnh riêng nên đặt trong local.conf. Trình cập nhật tạo tệp này khi chưa có
+và không bao giờ ghi đè, nên lần sau bạn không bị hỏi lại.
 Danh sách tệp đã ghi nằm trong backup-...\updated-files.txt.
 Không xóa tệp khác. Cần đủ dung lượng cho bản sao lưu, bao gồm cả thư mục cấu hình cũ.
 

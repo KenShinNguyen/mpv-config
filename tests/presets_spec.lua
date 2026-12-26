@@ -37,6 +37,38 @@ s.events['file-loaded']()
 s.fire(0.3)
 assert(s.last() == 'apply-profile Balanced')
 
+-- Auto keeps shaders the user added. Preset buttons clear them.
+local presets = {HighQuality={'ravu','cfl'}, Balanced={}, Fast={}}
+local record = s.mp.commandv
+function s.mp.commandv(command, name)
+    if command == 'apply-profile' then p['glsl-shaders'] = {unpack(presets[name])} end
+    return record(command, name)
+end
+local function shaders(expected)
+    local actual = table.concat(p['glsl-shaders'], ' ')
+    assert(actual == expected, actual)
+end
+local function show(w, h)
+    p['video-params'] = {w=1280,h=720}
+    resize(w, h)
+    s.fire(0.3)
+end
+s.keys.Balanced()
+s.keys.Auto()
+s.fire(0.3)
+p['glsl-shaders'] = {'deband', 'cfl'}
+show(1920,1080)
+shaders('deband cfl ravu')
+table.insert(p['glsl-shaders'], 'grain')
+show(1280,720)
+shaders('deband cfl grain')
+p['glsl-shaders'] = {}
+show(1920,1080)
+shaders('ravu cfl')
+table.insert(p['glsl-shaders'], 'grain')
+s.keys.Fast()
+shaders('')
+
 local function read(path)
     local file = assert(io.open(path))
     local data = file:read('*a')

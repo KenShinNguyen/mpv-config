@@ -72,4 +72,7 @@ foreach ($file in $write) {
     Copy-Config $from $dest
     if ((Get-Hash $dest) -ne (Get-Hash $from)) { throw "Not updated: $dest" }
 }
+# local.conf belongs to the user. Create it once and never overwrite it.
+$local = Join-Path $env:CFG 'local.conf'
+if (-not (Test-Path -LiteralPath $local)) { Copy-Config (Join-Path $new 'local.conf.example') $local }
 Write-Host "Configuration: $($write.Count) files written."

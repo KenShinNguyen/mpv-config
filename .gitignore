@@ -1,3 +1,6 @@
+# Tuỳ chỉnh riêng của người dùng, xem local.conf.example
+/local.conf
+
 # Log / cache do mpv sinh ra khi chạy
 *.log
 *.cache
