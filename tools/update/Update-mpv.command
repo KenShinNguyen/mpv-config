@@ -90,6 +90,10 @@ while IFS= read -r f <&3; do
     mkdir -p "$(dirname "$dest")"
     cp -p "config/$f" "$dest"
 done 3< files.txt
+# local.conf là của người dùng: chỉ tạo khi chưa có.
+if [[ ! -e "$stage/local.conf" && ! -L "$stage/local.conf" ]]; then
+    cp config/local.conf.example "$stage/local.conf"
+fi
 echo "Cấu hình: $added tệp mới, $updated tệp cập nhật, $kept tệp giữ nguyên theo ý bạn."
 chmod u+x "$stage/scripts/uosc/bin/ziggy-darwin"
 echo "Đang cập nhật $token..."

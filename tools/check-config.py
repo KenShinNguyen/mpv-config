@@ -41,6 +41,7 @@ BUILTIN_SCRIPTS = {
 
 # Đường dẫn `~~/...` được tạo lúc chạy, không có sẵn trong repo.
 RUNTIME_PATHS = {
+    "~~/local.conf",
     "~~/memo-history.log",
     "~~/subtitles",
     "~~/watch_later",

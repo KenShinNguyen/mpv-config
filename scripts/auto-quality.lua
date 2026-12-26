@@ -3,6 +3,8 @@ require("mp.options").read_options(options, "auto-quality")
 
 local automatic = options.enabled
 local applied, pending
+-- Shaders set by the last applied preset. Any other shader was added by the user.
+local preset_shaders = {}
 
 local function choose()
     local video = mp.get_property_native("video-params")
@@ -22,10 +24,35 @@ local function choose()
     return "Balanced"
 end
 
-local function apply(name)
-    if applied ~= name and mp.commandv("apply-profile", name) then
-        applied = name
+local function shader_set(list)
+    local set = {}
+    for _, shader in ipairs(list) do set[shader] = true end
+    return set
+end
+
+-- Presets clear glsl-shaders. With keep, put the user's shaders back, ahead of
+-- the preset's so that denoise and deband still run before upscaling.
+local function apply(name, keep)
+    if applied == name then return end
+    local before = mp.get_property_native("glsl-shaders") or {}
+    if not mp.commandv("apply-profile", name) then return end
+    applied = name
+    local preset = mp.get_property_native("glsl-shaders") or {}
+    local shaders = {}
+    if keep then
+        for _, shader in ipairs(before) do
+            if not preset_shaders[shader] then table.insert(shaders, shader) end
+        end
     end
+    local user = shader_set(shaders)
+    preset_shaders = {}
+    for _, shader in ipairs(preset) do
+        if not user[shader] then
+            preset_shaders[shader] = true
+            table.insert(shaders, shader)
+        end
+    end
+    if next(user) then mp.set_property_native("glsl-shaders", shaders) end
 end
 
 local function update()
@@ -33,7 +60,7 @@ local function update()
     if automatic then
         pending = mp.add_timeout(math.max(0, options.resize_delay), function()
             pending = nil
-            if automatic then apply(choose()) end
+            if automatic then apply(choose(), true) end
         end)
     end
 end

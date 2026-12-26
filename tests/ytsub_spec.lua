@@ -29,9 +29,10 @@ data.automatic_captions = {['en-orig']=vtt,en=vtt}
 s.keys.auto()
 assert(#s.commands == 5 and s.last():find('abc.en-orig.vtt select',1,true))
 cached = false
-local calls=0
-function mp.command_native()
+local calls,args=0
+function mp.command_native(command)
     calls=calls+1
+    args=table.concat(command.args,' ')
     return {status=1,stderr='HTTP Error 429: Too Many Requests'}
 end
 s.keys.auto()
@@ -44,4 +45,11 @@ cached=false
 s.now=121
 s.keys.auto()
 assert(calls==2)
+assert(not args:find('cookies',1,true) and args:find(' -- abc',1,true))
+p['ytdl-raw-options'] = {['cookies-from-browser']='brave',proxy='http://127.0.0.1:1',['sub-lang']='vi.*'}
+s.now=300
+s.keys.auto()
+assert(calls==3)
+assert(args:find('--cookies-from-browser brave --proxy http://127.0.0.1:1 -- abc',1,true))
+assert(not args:find('vi.*',1,true))
 print('ytsub_spec: OK')
