@@ -1,0 +1,52 @@
+name: Package Firefox + mpv v2.0
+on:
+  push:
+    branches: [codex/package-v2.0]
+    paths: [.github/workflows/package-v2.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.repository == 'KenShinNguyen/mpv-config'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: e2afb374ce27aa7146042c8f5ea75dd0219f29f3
+          persist-credentials: false
+          path: mpv-config
+      - uses: actions/checkout@v6
+        with:
+          repository: KenShinNguyen/FirefoxTweaksVN
+          ref: f777c81bb40afcade29f46977755165c3c92150e
+          persist-credentials: false
+          path: FirefoxTweaksVN
+      - uses: actions/checkout@v6
+        with:
+          repository: KenShinNguyen/mpv-http-ytproxy
+          ref: 6513c855fc62b4d24d972d03f80eb990d2e140f5
+          persist-credentials: false
+          path: mpv-http-ytproxy
+      - name: Build and verify the reviewed suite
+        run: |
+          set -euo pipefail
+          python3 mpv-config/tests/test_suite.py
+          zip=Firefox-mpv-2.0-GitHub.zip
+          python3 mpv-config/tools/update/build_suite.py "$zip"
+          unzip -q "$zip"
+          echo "19f48aedeef2b7eed2a3022db6b741a621a9cb0a427b4d306cd3d26ddadd72c7  Firefox-mpv-2.0/manifest.json" | sha256sum -c -
+          python3 Firefox-mpv-2.0/suite.py check
+          sha256sum "$zip" | tee "$zip.sha256"
+      - name: Attach ZIP and checksum to the existing draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/500389215" |
+            jq -e '.draft and .tag_name == "v2.0" and .target_commitish == "e2afb374ce27aa7146042c8f5ea75dd0219f29f3" and (.assets | length == 0)'
+          gh release upload v2.0 Firefox-mpv-2.0-GitHub.zip Firefox-mpv-2.0-GitHub.zip.sha256 --repo "$GITHUB_REPOSITORY"
