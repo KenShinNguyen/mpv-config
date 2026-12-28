@@ -175,5 +175,21 @@ spawned = dispatch('ytdla', SITE)
 check('-f ba --extract-audio', after(spawned[1], '-f') == 'ba' and has(spawned[1], '--extract-audio'), joined(spawned))
 stub.pending[1]()
 
+-- Compatibility with the FirefoxTweaksVN configuration.
+for _, setting in ipairs({'yes', 'no'}) do
+    mp.options.read_options = function(o) o.quit_after_ytdl = setting end
+    install(D .. '/portable_config/', D .. '/', {D .. '/mpv.exe', D .. '/yt-dlp.exe'})
+    stub.props['playlist-count'] = 1
+    stub.props['idle'], stub.props['force-window'] = nil, nil
+    spawned = dispatch('ytdla', SITE .. ' ' .. SITE .. '?a=1&b=2')
+    check(setting .. ': detached batch', #spawned == 2 and #stub.pending == 0 and
+          after(spawned[2], '--') == SITE .. '?a=1&b=2' and has(spawned[1], '--extract-audio'))
+    check(setting .. ': no progress window', not stub.props['force-window'] and not stub.props['idle'])
+    check(setting .. ': standalone quit', stub.quit == (setting == 'yes'))
+    stub.props['playlist-count'] = 3
+    dispatch('ytdl', SITE)
+    check(setting .. ': preserve active playlist', not stub.quit)
+end
+
 io.write(string.format('\nprotocol_hook_download_spec: %d pass, %d fail\n', pass, fail))
 os.exit(fail == 0 and 0 or 1)

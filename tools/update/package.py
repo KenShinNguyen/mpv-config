@@ -1,6 +1,8 @@
 """Build the macOS package or supply --player DIR for Windows x64."""
 import argparse
 import hashlib
+import json
+from inventory import config_files, revision
 from pathlib import Path
 import subprocess
 import zipfile
@@ -51,9 +53,7 @@ player = parser.parse_args().player
 win = player is not None
 if git('rev-parse', '--is-shallow-repository', text=True).strip() != 'false':
     parser.error('full Git history is required, run: git fetch --unshallow')
-files = git('ls-files', *config, text=True).splitlines()
-skip = ('ziggy-linux', 'ziggy-darwin' if win else 'ziggy-windows.exe')
-files = [f for f in files if not f.endswith(skip)]
+files, changes = config_files(root, 'win32' if win else 'darwin')
 data = {'config/' + f: (root / f).read_bytes() for f in files}
 versions = released_versions(set(files)) | {(digest(data['config/' + f]), f) for f in files}
 data['files.txt'] = ('\n'.join(files) + '\n').encode()
@@ -63,7 +63,11 @@ if win:
     for name in ('mpv.exe', 'mpv.com', 'd3dcompiler_43.dll'):
         data['player/' + name] = (player / name).read_bytes()
 
-commit = git('describe', '--always', '--dirty', '--exclude=*', text=True).strip()
+full_revision = revision(root)
+commit = full_revision[:10] + ('+local' if full_revision.endswith('+local') else '')
+metadata = {'revision': full_revision, 'changes': changes, 'config_files': len(files),
+            'compatibility': json.loads((here / 'compatibility.json').read_text())}
+data['version.json'] = (json.dumps(metadata, indent=2) + '\n').encode()
 separator = '\\' if win else '/'
 manifest = ''.join(hashlib.sha256(content).hexdigest() + '  ' +
                    name.replace('/', separator) + '\n' for name, content in data.items())
@@ -81,5 +85,9 @@ with zipfile.ZipFile(output, 'x', zipfile.ZIP_DEFLATED) as archive:
             text = text.replace('@COMMIT@', commit)
             archive.writestr(name, text.replace('\n', '\r\n').encode())
     else:
-        archive.write(here / 'Update-mpv.command', prefix + 'Update-mpv.command')
+        entry = zipfile.ZipInfo(prefix + 'Update-mpv.command')
+        entry.create_system = 3
+        entry.external_attr = 0o100755 << 16
+        script = (here / 'Update-mpv.command').read_text(encoding='utf-8')
+        archive.writestr(entry, script.replace('@COMMIT@', commit).encode())
 print(output)

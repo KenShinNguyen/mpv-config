@@ -1,5 +1,7 @@
 # mpv configuration
 
+[Bộ cài Firefox + mpv 2.0](SUITE.md) hỗ trợ chọn hồ sơ Firefox, cài mpv, thêm ytproxy và hoàn tác từng lần thay đổi.
+
 Bộ cấu hình mpv cá nhân: giao diện [uosc](https://github.com/tomasklaen/uosc), thumbnail khi tua ([thumbfast](https://github.com/po5/thumbfast)), menu chuột phải đầy đủ, shaders nâng cấp chất lượng hình ảnh và nhiều script tiện ích.
 
 > **Yêu cầu:** mpv **0.40+** (khuyến nghị bản mpv-git mới nhất). Cấu hình dùng các tính năng mới như `script-binding commands/open`, script built-in `positioning`, thuộc tính `clipboard/text` và `autocreate-playlist` — các bản mpv cũ sẽ không hoạt động đầy đủ.
@@ -29,6 +31,12 @@ cp local.conf.example local.conf
 
 Xem/tải phụ đề YouTube và phát URL cần có [yt-dlp](https://github.com/yt-dlp/yt-dlp) trong `PATH`.
 
+### Cập nhật và khôi phục
+
+[Trình cập nhật v1.2](tools/update/README.md) kiểm tra ba kho, cho xem trước các tệp thay đổi,
+sao lưu và thử phát một khung hình bằng mpv. Dùng `--with-proxy` để cập nhật cả ytproxy.
+Từ ba bản clone nằm cạnh nhau, chạy `python3 tools/update/manage.py check` để kiểm tra tương thích.
+
 ### macOS: cài mpv qua Homebrew
 
 Nên dùng bản build của [deus0ww/homebrew-tap](https://github.com/deus0ww/homebrew-tap): có sẵn MoltenVK (cho profile
@@ -47,9 +55,39 @@ của chính máy đang cài nên không chép sang máy khác được.
 - Kiểm tra thư mục đang dùng bằng `echo "${MPV_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/mpv}"`. Sao lưu trước khi cập nhật. Nếu từng thêm `[youtube-auto-brave]` thủ công vào `mpv.conf`, bỏ khối cũ vì cấu hình mới đã có trong `profiles.conf`.
 - Đăng nhập YouTube trong Brave. Khi mở link YouTube trên macOS, yt-dlp sẽ đọc cookie từ Brave, kể cả với video công khai. macOS có thể hỏi quyền Keychain. Nếu không dùng Brave hoặc muốn tự chọn từng lần, tắt profile `[youtube-auto-brave]` trong `local.conf` theo mẫu có sẵn.
 - Thử `mpv "https://www.youtube.com/watch?v=ZBHTd3WU2To"`. Profile tự động nhận `youtube.com`, `www.youtube.com`, `m.youtube.com`, `music.youtube.com` và `youtu.be`. Khi chuyển sang tệp cục bộ hay trang khác, mpv khôi phục tùy chọn trước đó.
-- [ytproxy và cách đo HLS trên M1](https://github.com/KenShinNguyen/mpv-http-ytproxy/tree/feat/youtube-hls-prefetch#macos-m1) được cập nhật riêng. Giữ thư mục `scripts/http-ytproxy` và khóa riêng trên máy. Không ép mã 616 khi yt-dlp không liệt kê định dạng này.
+- [ytproxy và cách đo HLS trên M1](https://github.com/KenShinNguyen/mpv-http-ytproxy#macos-m1) được cập nhật riêng. Giữ thư mục `scripts/http-ytproxy` và khóa riêng trên máy. Không ép mã 616 khi yt-dlp không liệt kê định dạng này.
 
 Để tạo ZIP cập nhật từ bản clone, chạy `python3 tools/update/package.py` trong thư mục kho rồi giải nén `mpv-M1.zip` bên ngoài thư mục cấu hình. Thoát mpv, chạy `Update-mpv.command` trong gói đã giải nén. Script nâng cấp mpv qua Homebrew trên Apple Silicon, sao lưu rồi cập nhật mọi tệp cấu hình đã đổi. Tệp trùng một phiên bản cũ trong lịch sử git được ghi đè, tệp bạn tự sửa được hỏi trước. `local.conf` chỉ được tạo khi chưa có. Vì vậy bản clone phải có đủ lịch sử. Nếu là shallow clone, chạy `git fetch --unshallow` trước. Với Windows 10 x64, thêm `--player <thư-mục-chứa-mpv.exe>` theo bản ghi trong `tools/update/README-Win10.txt`.
+
+### Profile M1 và chọn luồng YouTube
+
+Chọn một profile lúc mở mpv, ví dụ `mpv --profile=m1-balanced "<URL>"`.
+Các profile này dùng cấu hình VideoToolbox đã có trên macOS. Các giới hạn
+độ phân giải là ưu tiên, có thể nới khi không có luồng phù hợp.
+
+| Profile | Ưu tiên | Cache phía trước |
+| --- | --- | --- |
+| `m1-balanced` | 1440p, tự chọn shader, về Balanced nếu mất ít nhất 6 khung hình trong một lượt đo 2 giây | 256 MiB |
+| `m1-battery` | 1080p, Fast, tải trước tối đa một đoạn HLS | 128 MiB |
+| `m1-quality` | 2160p, HighQuality | 512 MiB |
+| `m1-4k` | 2160p, Balanced, DASH tự điều chỉnh tới 16 MiB | 512 MiB |
+| `m1-live` | 1080p, Fast, ưu tiên HLS trực tiếp và đệm 5 giây | 64 MiB |
+
+Script ưu tiên codec khác AV1 trong từng nhóm ngôn ngữ khi chọn profile M1.
+Nếu chỉ có AV1, mpv vẫn có thể phát. Menu chất lượng và `--ytdl-format`
+tùy chỉnh được ưu tiên. Các profile ngoài `m1-live` yêu cầu tải DASH tự điều
+chỉnh khi có bản [ytproxy v1.3](https://github.com/KenShinNguyen/mpv-http-ytproxy)
+đi kèm. Không có proxy, mpv vẫn chọn định dạng và phát trực tiếp.
+
+Khi DASH VOD kẹt bộ đệm 6 giây trên macOS hoặc khi bật adaptive chunks,
+ytproxy gửi mã mục playlist cho bộ chọn và thử mở lại tại vị trí đang xem.
+Chế độ `auto` ưu tiên HLS ở lần thử đó. Nếu vẫn chọn DASH, mpv phát trực tiếp.
+Dùng `--script-opts-append=youtube-auto-audio-transport=hls` để ưu tiên HLS
+ngay từ đầu hoặc `...-transport=dash` để giữ thứ tự hình và tiếng rời trước.
+Các lựa chọn vẫn giữ thứ tự tiếng gốc, Anh, Việt.
+
+Chạy `sh tests/m1_smoke.sh` để kiểm tra nạp profile và thứ tự hook bằng mpv
+với khung hình tổng hợp. Đo phát thật bằng `benchmark.py` trong mpv-http-ytproxy.
 
 ## Điểm nổi bật
 
@@ -69,6 +107,8 @@ của chính máy đang cài nên không chép sang máy khác được.
 | `Tab` | Ẩn/hiện giao diện |
 | `→` | Bấm nhanh: tua tới 5s — Giữ: tua nhanh dần (evafast) |
 | `Alt+p` | Bật/tắt cửa sổ nổi PiP và khôi phục thiết lập cửa sổ |
+| `F9` | Bật/tắt bảng thông tin phát, độc lập với thống kê proxy ở F8 |
+| `Ctrl+b` | Bật phụ đề Việt–Anh, bấm lại để khôi phục hoặc hủy tải |
 | `Ctrl+r` | Tải lại mục hiện tại và bắt đầu lại bộ đếm thử kết nối |
 | `Alt+y` / `Alt+Shift+y` | Nạp phụ đề YouTube tự động / chọn ngôn ngữ thủ công |
 | `Alt+f` | Bật/tắt chế độ tua nhanh mà không cần giữ phím |
@@ -84,6 +124,33 @@ của chính máy đang cài nên không chép sang máy khác được.
 
 Toàn bộ phím tắt nằm trong [`input.conf`](input.conf).
 
+## Bảng thông tin phát
+
+Nhấn **F9** hoặc mở **Miscellaneous → Playback dashboard**. Bảng hiển thị độ phân giải,
+tốc độ khung hình, bộ giải mã, ngôn ngữ, preset, luồng phát, bộ đệm, số khung hình rớt
+và số lần Smart Streaming đã thử kết nối lại. Tốc độ đọc bộ đệm là số liệu của mpv,
+có thể bằng 0 khi bộ đệm đã đầy. Bảng dừng làm mới khi đóng hoặc kết thúc tệp.
+
+![Bảng F9 với dữ liệu minh họa](docs/playback-dashboard.png)
+
+Hình trên dùng dữ liệu mẫu. Đổi `scale` và `interval` trong
+[`playback-dashboard.conf`](script-opts/playback-dashboard.conf) để chỉnh kích thước và
+chu kỳ làm mới. Cài cùng bản mpv-http-ytproxy để thấy chế độ Adaptive hoặc Prefetch.
+
+## Phụ đề Việt–Anh
+
+Nhấn **Ctrl+b** hoặc chọn **Subtitles → Vietnamese + English** để bật đồng thời
+tiếng Việt phía dưới và tiếng Anh phía trên. Bấm lại để trả về lựa chọn và trạng thái
+ẩn/hiện trước đó. Các phím `r` / `t` chỉnh vị trí tiếng Việt, `R` / `T` chỉnh tiếng Anh.
+
+- Với video cục bộ, cần có cả hai track được gắn mã ngôn ngữ. Có thể thêm phụ đề
+  rời với tên như `film.vi.srt` và `film.en.srt`.
+- Với YouTube, script dùng track có sẵn, tìm trong cache rồi mới yêu cầu yt-dlp
+  tải VTT còn thiếu. Ưu tiên bản tác giả cung cấp. Không tự dịch khi thiếu ngôn ngữ.
+- Trong lúc tải, bấm lại để hủy. Chuyển video sẽ hủy yêu cầu cũ. Khi bị HTTP 429,
+  script ngừng tải thêm trong 120 giây và vẫn dùng được bản cục bộ.
+- `Alt+y` và `Alt+Shift+y` giữ chức năng nạp phụ đề YouTube cũ.
+
 ## Chất lượng hình ảnh và kết nối
 
 Trong **Video → Presets**, chọn **Auto** để dùng RAVU + CfL khi video có cạnh ngắn tối đa
@@ -97,6 +164,19 @@ Balanced hoặc Fast sẽ xóa các shader đó.
 
 Khi phát qua mạng, mpv giữ tối đa 512 MiB đọc trước và 128 MiB đã phát. Muốn tua lại xa hơn
 hoặc lưu đoạn dài bằng Streamsave mà không tải lại, tăng `demuxer-max-back-bytes` trong `local.conf`.
+
+Khi rớt ít nhất 6 khung hình trong 2 giây, Auto giảm từng mức từ HighQuality
+xuống Balanced rồi Fast. Sau 30 giây phát liên tục không rớt khung, Auto thử tăng
+một mức. Lần thử sau đợi lâu hơn, tối đa 120 giây với cấu hình mặc định.
+Tạm dừng, tua và chờ bộ đệm không tính vào thời gian ổn định. Chỉnh `drop_threshold`,
+`recovery_seconds` hoặc tắt cơ chế này bằng `drop_guard=no`.
+
+Khi Auto đang bật và Smart Streaming phải mở lại video YouTube có thời lượng
+vì cạn bộ đệm, bộ chọn thử bậc thấp hơn trong các mức 1440p, 1080p, 720p và 480p.
+Nếu không có định dạng phù hợp, bộ chọn vẫn thử luồng khác để tiếp tục phát.
+Không phát sinh lượt tải lại riêng để đổi độ phân giải. Chọn thủ công bằng menu
+chất lượng hoặc đặt định dạng cụ thể bằng `--ytdl-format` vẫn được ưu tiên.
+Đặt `lower_on_stall=no` trong `script-opts/reload.conf` để tắt việc giảm độ phân giải.
 
 Khi stream đang phát bị lỗi hoặc chờ bộ đệm 10 giây, mpv thử kết nối lại sau
 2, 5 rồi 10 giây và báo nếu vẫn lỗi. Nếu bộ đệm đã ngừng tiến triển 20 giây,
@@ -120,6 +200,9 @@ Script áp dụng cho link YouTube với cấu hình mặc định của kho. Đ
 
 ## Kiểm tra cấu hình
 
+Chạy `sh tests/experience_smoke.sh` với mpv 0.40+ để kiểm tra phím tắt, phụ đề
+song ngữ và khôi phục lựa chọn bằng video tổng hợp, không cần mạng.
+
 mpv không báo lỗi khi cấu hình sai — nó chỉ ghi một dòng vào log rồi bỏ qua, nên
 một phím tắt chết hay một option viết sai chính tả có thể nằm im rất lâu. Script
 sau kiểm tra những trường hợp đó mà không cần cài mpv:
@@ -128,6 +211,7 @@ sau kiểm tra những trường hợp đó mà không cần cài mpv:
 python3 tools/check-config.py   # tính nhất quán của cấu hình
 python3 tools/check-lua.py      # cú pháp Lua (cần luajit)
 python3 tools/check-tests.py    # test hành vi script (cần luajit)
+python3 tests/youtube_audio_formats.py  # cần luajit và gói Python yt-dlp
 ```
 
 `check-config.py` bắt: `script-binding` trỏ tới script không tồn tại,
@@ -232,6 +316,15 @@ cụ thể trong `allowed_apps` ở
 là userscript gửi link sang `protocol_hook` bằng kéo thả. Có bản riêng cho macOS (gom link bằng
 ⌥ Option + click). Nó có thể gửi cả một batch nhiều link trong một lần, nối bằng dấu cách;
 `protocol_hook` kiểm tra **từng** link, và một phần tử không phải URL làm hỏng cả batch.
+
+Với `ytdl` và `ytdla`, `quit_after_ytdl=managed` là mặc định ở đây. mpv báo tiến độ
+và tự thoát sau khi tải xong nếu chỉ mở để tải. Đóng mpv sớm sẽ hủy tác vụ.
+Đặt `quit_after_ytdl=yes` trong `script-opts/protocol_hook.conf` để giao cả nhóm link cho
+yt-dlp chạy nền rồi thoát như bộ gọn FirefoxTweaksVN. Giá trị `no` cũng chạy nền
+nhưng không gửi lệnh thoát. Chỉ cài một bản `protocol_hook.lua`.
+
+Khi chuyển từ FirefoxTweaksVN cũ, thoát mpv và chuyển thư mục `scripts/ytproxy` ra ngoài
+`scripts` nếu có. Giữ lại `scripts/http-ytproxy` của bản mới.
 
 Trên macOS, link `mpv://` đi vào mpv.app, nên phải đưa app vào Applications và mở một lần:
 

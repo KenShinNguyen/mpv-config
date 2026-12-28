@@ -50,6 +50,7 @@ for name in $casks; do
     esac
 done
 [[ $found == 1 ]] || stop "Phát hiện $found bản mpv. Hãy kiểm tra brew list --versions | grep mpv. Không cài thêm bản khác."
+echo 'Bản @COMMIT@'
 printf 'Homebrew: %s (%s)\nCấu hình: %s\n' "$token" "$kind" "$cfg"
 echo "Cập nhật mọi tệp cấu hình đã đổi và thêm tệp còn thiếu. Hỏi trước khi ghi đè tệp bạn tự sửa."
 echo 'Sao lưu cấu hình trước khi nâng cấp. Homebrew có thể cập nhật các thư viện phụ thuộc.'

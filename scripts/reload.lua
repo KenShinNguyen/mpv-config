@@ -2,6 +2,7 @@
 local options = {
     enabled = true,
     max_retries = 3,
+    lower_on_stall = true,
     retry_delays = "2,5,10",
     stable_seconds = 30,
     paused_for_cache_timer_enabled = true,
@@ -91,6 +92,25 @@ local function paused()
     return mp.get_property_bool("pause", false)
 end
 
+local function publish()
+    mp.set_property_native("user-data/mpv/reload", {
+        id = state.id, attempts = state.attempts, height = state.height,
+    })
+end
+
+-- Offer a lower tier only for an automatic replay of a stalled VOD.
+-- The YouTube selector checks the playlist id and explicit format overrides.
+local function lower_height()
+    if not options.lower_on_stall or (mp.get_property_number("duration") or 0) <= 0 then return end
+    local height = mp.get_property_number("height", 0)
+    for _, tier in ipairs({1440, 1080, 720, 480}) do
+        if tier < height then
+            state.height = math.min(tier, state.height or tier)
+            return
+        end
+    end
+end
+
 local function retry(hook)
     if timer or not options.enabled or not state.online or paused()
         or state.replaying or state.id ~= current_id() then return end
@@ -116,6 +136,8 @@ local function retry(hook)
             and (hook or (mp.get_property_bool("paused-for-cache") and
                 not mp.get_property_bool("eof-reached"))) then
             state.attempts = attempt
+            if not hook then lower_height() end
+            publish()
             replay()
         end
         cancel()
@@ -129,10 +151,12 @@ mp.register_event("start-file", function(event)
     local previous = state and state.id == id and state.replaying and state
     state = {
         id = id, attempts = previous and previous.attempts or 0,
+        height = previous and previous.height or nil,
         subs = previous and previous.subs or nil,
         position = previous and previous.position or nil,
         online = previous and previous.online or false,
     }
+    publish()
 end)
 
 mp.register_event("file-loaded", function()
@@ -199,8 +223,9 @@ local function tick()
         state.stalled = nil
         if pos and state.last and pos > state.last then
             state.stable = state.stable or now
-            if now - state.stable >= options.stable_seconds then
-                state.attempts, state.warned = 0, false
+            if state.attempts > 0 and now - state.stable >= options.stable_seconds then
+                state.attempts, state.warned, state.height = 0, false, nil
+                publish()
             end
         else
             state.stable = nil
@@ -217,7 +242,8 @@ end
 if options.reload_key_binding ~= "" then
     mp.add_key_binding(options.reload_key_binding, "reload_resume", function()
         if state then
-            state.attempts, state.warned = 0, false
+            state.attempts, state.warned, state.height = 0, false, nil
+            publish()
             replay()
             cancel()
         end
