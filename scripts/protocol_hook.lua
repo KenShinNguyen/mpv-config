@@ -2,8 +2,8 @@
 -- handlers.json: https://searchfox.org/mozilla-central/source/uriloader/exthandler/tests/unit/handlers.json
 -- named pipe: mpv.exe --input-ipc-server=\\.\pipe\mpvsocket
 --
--- LOCAL MODIFICATIONS (upstream: https://github.com/FirefoxUniverse/FirefoxTweaksVN/tree/main/mpv)
--- Giu lai khi cap nhat tu upstream:
+-- Canonical source: https://github.com/KenShinNguyen/mpv-config (scripts/protocol_hook.lua)
+-- FirefoxTweaksVN distributes a snapshot of this file.
 --   1. safe_url(): loc URL va tham so ngay tai on_load hook, truoc khi dispatch.
 --   2. Moi lenh ngoai chay bang argv (run()) thay vi noi chuoi cho mp.command().
 --   3. ipc() ghi thang JSON vao named pipe, khong qua cmd.exe.
@@ -35,13 +35,14 @@ local options = {
     proxy = '',
     nogeometry = true,
     stream_quality = '720p,best,worst',
+    -- FirefoxTweaksVN uses yes/no for detached downloads. The default
+    -- here keeps the progress window until all downloads have finished.
+    quit_after_ytdl = 'managed',
     -- Danh sach app duoc phep chay qua `mpv://...?app=<base64>`, ngan cach bang
     -- dau phay. De RONG (mac dinh) = tat han tinh nang do: tham so `app` do
     -- trang web quyet dinh, nen neu khong gioi han thi bat ky trang nao cung
     -- chay duoc chuong trinh bat ky tren may.
     allowed_apps = '',
-    -- mpv chi duoc mo ra de tai (action ytdl) thi tu thoat khi tai xong.
-    quit_after_ytdl = true,
     -- Trinh duyet de yt-dlp lay cookie khi mo link YouTube qua mpv://.
     -- auto = brave tren macOS (giong profile youtube-auto-brave trong
     -- profiles.conf), khong dung o he dieu hanh khac. no = tat.
@@ -58,6 +59,7 @@ local ipcMode = options.ipcMode
 local default_proxy = options.proxy ~= '' and options.proxy or false
 local nogeometry = options.nogeometry
 local stream_quality = options.stream_quality
+local detached_download = options.quit_after_ytdl == 'yes' or options.quit_after_ytdl == 'no'
 
 local allowed_apps = {}
 for app in options.allowed_apps:gmatch('[^,]+') do
@@ -219,7 +221,7 @@ end
 local b='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/' -- You will need this for encoding/decoding
 -- encoding
 local function enc(data)
-    return ((data:gsub('.', function(x) 
+    return ((data:gsub('.', function(x)
         local r,b='',x:byte()
         for i=8,1,-1 do r=r..(b%2^i-b%2^(i-1)>0 and '1' or '0') end
         return r;
@@ -480,7 +482,7 @@ local function iptv(url, opts, hls)
         playlist = true
         --url = string.gsub(url, 'hls:', 'https:')
     end
-    
+
     local curlpath = ''
     local mpvpath = ''
     local cmdcurl = ''
@@ -625,6 +627,12 @@ local function ytdl(url, referer, mode)
         args[#args + 1] = '-f'
         args[#args + 1] = 'ba'
         args[#args + 1] = '--extract-audio'
+    end
+    if detached_download then
+        args[#args + 1] = '--'
+        args[#args + 1] = url
+        run(args)
+        return
     end
     -- In duong dan file cuoi cung (ca khi file da co san) de bao ten file.
     args[#args + 1] = '--print'
@@ -1016,21 +1024,19 @@ mp.add_hook("on_load", 1, function()
             end
             --livestreamer(url, referer)
         elseif arr[2] == 'ytdl' then
-            -- mpv nay chi duoc mo de tai (playlist chi co link mpv:// nay):
-            -- giu cua so de hien OSD, tai xong thi tu thoat.
-            if mp.get_property_number('playlist-count', 1) <= 1 then
-                downloads.quit_after = options.quit_after_ytdl
+            local standalone = mp.get_property_number('playlist-count', 1) <= 1
+            if standalone and not detached_download then
+                downloads.quit_after = true
                 mp.set_property('idle', 'yes')
                 mp.set_property('force-window', 'yes')
             end
-            for link in string.gmatch(url, "[^%s]+") do
-                if audio == false then
-                    ytdl(link, referer, 'video')
-                else
-                    ytdl(link, referer, 'audio')
-                end
+            for _, link in ipairs(links) do
+                ytdl(link, referer, audio and 'audio' or 'video')
             end
-            --ytdl(url, referer, 'video')
+            -- Hand off the entire batch before closing a download-only window.
+            if standalone and options.quit_after_ytdl == 'yes' then
+                mp.commandv('quit')
+            end
         elseif arr[2] == 'mg' then
             for link in string.gmatch(url, "[^%s]+") do
                 gallery(link, referer)

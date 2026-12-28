@@ -128,5 +128,14 @@ now=171
 stub.hook()
 check('het cooldown', not stub.props[opt])
 
+new_file(3)
+stub.props['secondary-sid'] = 1
+fail_log(TT .. '&fmt=srt')
+check('failed secondary leaves primary alone', stub.props.sid == 3 and stub.props['secondary-sid'] == 'no')
+new_file(3)
+stub.props['secondary-sid'] = 1
+fail_log(TT .. '&tlang=vi&fmt=srt')
+check('promote English once', stub.props.sid == 1 and stub.props['secondary-sid'] == 'no')
+
 io.write(string.format('sub_fallback_spec: %d pass, %d fail\n', pass, fail))
 os.exit(fail == 0 and 0 or 1)

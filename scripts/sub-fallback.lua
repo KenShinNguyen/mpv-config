@@ -102,16 +102,21 @@ local function on_log(e)
     if not is_timedtext(url) then return end
 
     local current = tonumber(mp.get_property('sid'))
-    if not current then return end -- dang tat phu de
+    local secondary = tonumber(mp.get_property("secondary-sid"))
 
     local tracks = sub_tracks()
     local bad = failed_track(url, tracks)
-    if bad ~= current then return end -- hong o track khong dang hien
+    if not bad or (bad ~= current and bad ~= secondary) then return end
     failed[bad] = true
 
     if limited then
         mp.set_property_native(cooldown, mp.get_time() + 120)
         msg.warn('YouTube HTTP 429, tạm dừng tải bản dịch trong 120 giây')
+    end
+    if bad == secondary then
+        mp.set_property('secondary-sid', 'no')
+        mp.osd_message('Không tải được phụ đề phụ, giữ phụ đề chính', 3)
+        return
     end
     local mode
     if limited or cooling() then
@@ -120,6 +125,7 @@ local function on_log(e)
     local nxt = next_track(tracks, mode)
     if nxt then
         msg.info(string.format('phu de %d tai hong, chuyen sang %d (%s)', bad, nxt.id, tostring(nxt.lang)))
+        if nxt.id == secondary then mp.set_property('secondary-sid', 'no') end
         mp.set_property('sid', nxt.id)
         local notice = limited and 'YouTube 429, tạm dừng dịch 120 giây. Chuyển sang ' or 'Phụ đề lỗi, chuyển sang '
         mp.osd_message(notice .. tostring(nxt.title or nxt.lang or nxt.id), 3)

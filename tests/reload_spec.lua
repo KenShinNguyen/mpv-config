@@ -86,4 +86,20 @@ end
 function mp.set_property_number(name, value) p[name] = value end
 start(6, true, 120)
 assert(p.sid == 8)
+p['track-list'] = {}
+local status = 'user-data/mpv/reload'
+start(7, true, 100)
+p.height = 2160
+retry(2)
+start(7, true, 100)
+assert(p[status].attempts == 1 and p[status].height == 1440 and p[status].id == 7)
+p.height = 1440
+retry(5)
+start(7, true, 100)
+assert(p[status].height == 1080)
+s.keys.reload_resume()
+assert(p[status].attempts == 0 and not p[status].height)
+start(8, true)
+retry(2)
+assert(not p[status].height)
 print('reload_spec: OK')

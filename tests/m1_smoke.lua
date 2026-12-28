@@ -1,0 +1,13 @@
+-- Offline check with the real mpv property types and hook ordering.
+mp.add_hook("on_load", 6, function()
+    local id = assert(mp.get_property_number("playlist/0/id"))
+    assert(mp.set_property("user-data/http-ytproxy/prefer-hls", tostring(id)))
+    mp.set_property("stream-open-filename", "https://youtu.be/offline")
+end)
+mp.add_hook("on_load", 9, function()
+    mp.set_property("stream-open-filename", "av://lavfi:testsrc")
+    local format = mp.get_property("ytdl-format", "")
+    assert(format:find("b[protocol^=m3u8][height<=?", 1, true) == 1)
+    assert(format:find("[vcodec!^=?av01]", 1, true))
+    print("M1 selector OK")
+end)

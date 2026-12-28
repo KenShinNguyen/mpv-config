@@ -35,7 +35,26 @@ def main():
             result = ydl._select_formats(formats, selector)
             actual = [f['format_id'] for f in result]
             assert actual == [expected], (actual, expected)
-    print(len(cases), 'audio format cases passed')
+        def select(preset, prefer, formats, expected):
+            expression = subprocess.check_output(
+                ['luajit', 'tests/youtube_auto_audio_spec.lua', '--selector', preset, prefer],
+                text=True).strip()
+            result = ydl._select_formats(formats, ydl.build_format_selector(expression))
+            actual = [f['format_id'] for f in result]
+            assert actual == [expected], (preset, prefer, actual, expected)
+
+        hls = dict(track('hls', 'en', True), height=1080)
+        av1 = dict(video, format_id='av1', height=2160, vcodec='av01.0.12M.08')
+        vp9 = dict(video, format_id='vp9', height=2160, vcodec='vp9')
+        avc = dict(video, format_id='avc', height=1080)
+        select('', '42', [avc, en, hls], 'hls')
+        select('', '42', [avc, en], 'avc+en')
+        select('', '42', [avc, track('fr', 'fr', language_preference=10), hls], 'avc+fr')
+        select('battery', '', [avc, vp9, en], 'avc+en')
+        select('4k', '', [avc, vp9, av1, en], 'vp9+en')
+        select('4k', '', [av1, en], 'av1+en')
+        select('live', '', [avc, hls, en], 'hls')
+    print(len(cases) + 7, 'audio and transport format cases passed')
 
 
 if __name__ == '__main__':

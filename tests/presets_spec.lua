@@ -6,6 +6,7 @@ assert(s.last() == 'apply-profile pip')
 s.keys.toggle()
 assert(s.last() == 'apply-profile pip restore')
 
+mp.options.read_options = function(o) o.drop_guard = true end
 dofile('scripts/auto-quality.lua')
 local function resize(w,h)
     p['osd-dimensions'] = { w=w, h=h }
@@ -37,7 +38,46 @@ s.events['file-loaded']()
 s.fire(0.3)
 assert(s.last() == 'apply-profile Balanced')
 
+-- Ignore seeks, reduce in steps, recover after smooth playback, respect manual picks.
+p['video-params'] = {w=1280,h=720}
+resize(1920,1080)
+s.fire(0.3)
+p['time-pos'] = 2
+s.tick()
+p['frame-drop-count'] = 10
+s.events.seek()
+s.tick()
+assert(s.last() == 'apply-profile HighQuality')
+p['time-pos'] = 4
+p['frame-drop-count'] = 16
+s.tick()
+assert(s.last() == 'apply-profile Balanced')
+resize(1920,1080)
+s.fire(0.3)
+assert(s.last() == 'apply-profile Balanced')
+s.tick()
+p['time-pos'], p['frame-drop-count'] = 6, 25
+s.tick()
+assert(s.last() == 'apply-profile Fast')
+s.tick()
+p['time-pos'] = 8
+s.tick()
+s.now, p['time-pos'] = s.now + 31, 39
+s.tick()
+assert(s.last() == 'apply-profile Balanced')
+assert(p['user-data/mpv/render'].limited)
+s.events['file-loaded']()
+s.fire(0.3)
+assert(s.last() == 'apply-profile HighQuality')
+s.keys.HighQuality()
+s.tick()
+p['frame-drop-count'] = 30
+s.tick()
+assert(s.last() == 'apply-profile HighQuality')
+
 -- Auto keeps shaders the user added. Preset buttons clear them.
+p["video-params"] = {w=1280,h=720}
+resize(1280,720)
 local presets = {HighQuality={'ravu','cfl'}, Balanced={}, Fast={}}
 local record = s.mp.commandv
 function s.mp.commandv(command, name)
