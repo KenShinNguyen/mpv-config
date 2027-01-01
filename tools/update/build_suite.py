@@ -45,12 +45,12 @@ def build(output):
     include(PROXY, ['LICENSE', 'README.md', 'Cargo.toml', 'Cargo.lock', 'compatibility.json',
                     'main.lua', 'benchmark.py', 'tests/measure-hls.lua', 'Compare-HLS-M1.command',
                     'src/main.rs', 'src/adaptive.rs', 'src/dash.rs', 'src/hls.rs'])
-    manifest = {'version': '2.0', 'sources': versions, 'config': config,
+    manifest = {'version': '2.1', 'sources': versions, 'config': config,
                 'sha256': {name: digest(content) for name, content in data.items()}}
     data['manifest.json'] = (json.dumps(manifest, indent=2, sort_keys=True) + '\n').encode()
     with zipfile.ZipFile(output, 'x', compression=zipfile.ZIP_DEFLATED) as archive:
         for name, content in sorted(data.items()):
-            entry = zipfile.ZipInfo('Firefox-mpv-2.0/' + name)
+            entry = zipfile.ZipInfo('Firefox-mpv-2.1/' + name)
             entry.create_system = 3
             entry.external_attr = (0o100755 if name.endswith('.command') else 0o100644) << 16
             archive.writestr(entry, content, compress_type=zipfile.ZIP_DEFLATED)
