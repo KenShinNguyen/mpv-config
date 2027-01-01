@@ -113,7 +113,7 @@ class SuiteTests(unittest.TestCase):
             for name in z.namelist():
                 self.assertFalse(name.endswith(('.pem', '.log', 'prefs.js', '.pyc')))
             z.extractall(self.root)
-        bundle = self.root / 'Firefox-mpv-2.0'
+        bundle = self.root / 'Firefox-mpv-2.1'
         for name, prefs in self.presets.items():
             self.assertEqual(profiles.parse((bundle / 'presets' / name / 'user.js').read_bytes()), prefs)
         # The ZIP has no Git history, so it carries the list of released files.

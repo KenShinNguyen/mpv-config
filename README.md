@@ -1,6 +1,6 @@
 # mpv configuration
 
-[Bộ cài Firefox + mpv 2.0](SUITE.md) hỗ trợ chọn hồ sơ Firefox, cài mpv, thêm ytproxy và hoàn tác từng lần thay đổi.
+[Bộ cài Firefox + mpv 2.1](SUITE.md) hỗ trợ chọn hồ sơ Firefox, cài mpv, thêm ytproxy và hoàn tác từng lần thay đổi.
 
 Bộ cấu hình mpv cá nhân: giao diện [uosc](https://github.com/tomasklaen/uosc), thumbnail khi tua ([thumbfast](https://github.com/po5/thumbfast)), menu chuột phải đầy đủ, shaders nâng cấp chất lượng hình ảnh và nhiều script tiện ích.
 

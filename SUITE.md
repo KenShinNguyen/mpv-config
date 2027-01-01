@@ -1,4 +1,4 @@
-# Firefox + mpv 2.0
+# Firefox + mpv 2.1
 
 Dùng `suite.py` để chọn hồ sơ Firefox, cài hoặc cập nhật cấu hình mpv và tùy chọn thêm mpv-http-ytproxy. Mặc định, `install` và `rollback` chỉ hiện những thay đổi dự kiến. Thêm `--apply` mới ghi vào thư mục đích.
 
@@ -91,5 +91,5 @@ Trong repo mpv-config với hai repo còn lại bên cạnh, chạy các lệnh 
 
 ```sh
 python3 tests/test_suite.py -v
-python3 tools/update/build_suite.py Firefox-mpv-2.0.zip
+python3 tools/update/build_suite.py Firefox-mpv-2.1.zip
 ```
