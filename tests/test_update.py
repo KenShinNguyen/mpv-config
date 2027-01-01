@@ -125,6 +125,31 @@ class Update(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '--replace'):
             manage.plan(self.store, ROOT, {}, False)
 
+    def test_released_files_are_not_local_edits(self):
+        def old(name):
+            # The release before local.conf existed.
+            return subprocess.check_output(['git', 'show', 'd45c7dc:' + name], cwd=ROOT)
+
+        names = ('mpv.conf', 'input.conf', 'scripts/reload.lua')
+        put(self.cfg / 'mpv.conf', old('mpv.conf').replace(b'\n', b'\r\n'))
+        put(self.cfg / 'input.conf', old('input.conf'))
+        put(self.cfg / 'scripts/reload.lua', old('scripts/reload.lua'))
+        updates, _ = manage.plan(self.store, ROOT, {}, False)
+        for name in names:
+            self.assertEqual(updates[name][0], (ROOT / name).read_bytes())
+        # An edited mpv.conf stays, with a hint when it does not load local.conf.
+        out = io.StringIO()
+        put(self.cfg / 'mpv.conf', old('mpv.conf') + b'volume=50\n')
+        with contextlib.redirect_stdout(out):
+            updates, _ = manage.plan(self.store, ROOT, {}, True)
+        self.assertNotIn('mpv.conf', updates)
+        self.assertIn('does not load local.conf', out.getvalue())
+        put(self.cfg / 'mpv.conf', b'volume=50\ninclude="~~/local.conf"\n')
+        out.truncate(0)
+        with contextlib.redirect_stdout(out):
+            manage.plan(self.store, ROOT, {}, True)
+        self.assertNotIn('does not load local.conf', out.getvalue())
+
     def test_compatibility(self):
         config, browser, proxy = [self.base / name for name in inventory.REPOS]
         hook = b'mp.add_hook("on_load", 1, callback)'

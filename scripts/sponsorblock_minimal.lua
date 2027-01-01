@@ -8,6 +8,7 @@
 --   1. skip_ads() và toggle() kiểm tra `ranges` trước khi dùng.
 --   2. end_file() luôn dọn state, kể cả khi ON == false.
 --   3. Key binding đăng ký một lần lúc load, không đăng ký trong callback fetch.
+--   4. Chỉ lấy ID từ link YouTube, không đoán từ tên tệp trên máy.
 
 local opt = require 'mp.options'
 local utils = require 'mp.utils'
@@ -44,29 +45,51 @@ function skip_ads(name,pos)
 	end
 end
 
-function file_loaded()
-	local video_path = mp.get_property("path", "")
-	local video_referer = string.match(mp.get_property("http-header-fields", ""), "Referer:([^,]+)") or ""
+-- YouTube và các trang phát lại video YouTube (cùng danh sách với http-ytproxy).
+local hosts = {"youtube.com", "youtu.be", "youtube-nocookie.com",
+	"yewtu.be", "piped.video", "piped.kavin.rocks", "yt.artemislena.eu"}
 
-	local urls = {
-		"ytdl://youtu%.be/([%w-_]+).*",
-		"ytdl://w?w?w?%.?youtube%.com/v/([%w-_]+).*",
-		"https?://youtu%.be/([%w-_]+).*",
-		"https?://w?w?w?%.?youtube%.com/v/([%w-_]+).*",
-		"/watch.*[?&]v=([%w-_]+).*",
-		"/embed/([%w-_]+).*",
-		"^ytdl://([%w-_]+)$",
-		"-([%w-_]+)%."
-	}
-	local youtube_id = nil
-	local purl = mp.get_property("metadata/by-key/PURL", "")
-	for i,url in ipairs(urls) do
-		youtube_id = youtube_id or string.match(video_path, url) or string.match(video_referer, url) or string.match(purl, url)
-		if youtube_id then break end
+local function is_youtube(host)
+	if host:find("invidious", 1, true) then return true end
+	for _, domain in ipairs(hosts) do
+		if host == domain or host:sub(-#domain - 1) == "." .. domain then return true end
 	end
+	return false
+end
 
-	if not youtube_id or string.len(youtube_id) < 11 then return end
-	youtube_id = string.sub(youtube_id, 1, 11)
+-- Trả về ID video, hoặc nil nếu không phải link YouTube. Không đoán ID từ tên
+-- tệp: phần tên đó sẽ bị gửi tới máy chủ SponsorBlock.
+local function video_id(url)
+	url = url:gsub("^%s+", "")
+	local wrapped = url:match("^ytdl://(.+)$")
+	if wrapped then url = wrapped:find("://", 1, true) and wrapped or "https://" .. wrapped end
+	local id
+	local host, rest = url:match("^https?://([^/?#]+)(.*)$")
+	if host then
+		host = host:lower():gsub("^.*@", ""):gsub(":%d+$", "")
+		if not is_youtube(host) then return nil end
+		if host == "youtu.be" then
+			id = rest:match("^/([%w_-]+)")
+		else
+			id = rest:match("^/watch[^#]*[?&]v=([%w_-]+)")
+				or rest:match("^/embed/([%w_-]+)")
+				or rest:match("^/shorts/([%w_-]+)")
+				or rest:match("^/live/([%w_-]+)")
+				or rest:match("^/v/([%w_-]+)")
+		end
+	end
+	return id and #id == 11 and id or nil
+end
+
+function file_loaded()
+	local path = mp.get_property("path", "")
+	local referer = string.match(mp.get_property("http-header-fields", ""), "Referer:([^,]+)") or ""
+	-- PURL: link gốc yt-dlp ghi vào tệp đã tải về.
+	local purl = mp.get_property("metadata/by-key/PURL", "")
+	local bare = path:match("^ytdl://([%w_-]+)$")
+	local youtube_id = bare and #bare == 11 and bare
+		or video_id(path) or video_id(referer) or video_id(purl)
+	if not youtube_id then return end
 
 	local args = {"curl", "-L", "-s", "-G", "--data-urlencode", ("categories=[%s]"):format(options.categories)}
 	local url = options.server

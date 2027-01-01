@@ -82,7 +82,7 @@ python3 suite.py rollback --firefox-profile "$FF" --config-dir "$CFG" --apply
 
 - Mỗi thư mục đích có một thư mục sao lưu bên cạnh, ví dụ `.mpv.updates`. Giữ riêng các bản sao lưu vì chúng có thể chứa cấu hình cá nhân. Mỗi lần hoàn tác lùi một phiên bản. Khi hai mã cài đặt khác nhau, chọn riêng từng thành phần. Ví dụ sau khi chỉ đổi preset, dùng `python3 suite.py rollback --firefox-profile "$FF" --apply`.
 - Firefox giữ các dòng `user_pref` có sẵn trong `user.js`, kể cả khi trùng với preset. Công cụ hỗ trợ tệp UTF-8 với một lệnh trên mỗi dòng. Nếu gặp cú pháp lạ hoặc phát hiện chỉnh sửa sau khi cài, công cụ dừng để bạn lưu phần thay đổi riêng. Khi đổi hoặc gỡ preset, chỉ các khóa đã quản lý trong `prefs.js` được xét khôi phục. Giá trị khác với giá trị đã áp dụng được giữ nguyên. Khóa bị Firefox bỏ đi khi trùng mặc định có thể được tạo lại từ bản ghi trước đó.
-- Với mpv, công cụ giữ `mpv.conf` và `script-opts/protocol_hook.conf` đã có. Chỉ dùng `--replace` sau khi xem các xung đột được báo. Cờ này chỉ áp dụng cho mpv.
+- Với mpv, công cụ cập nhật các tệp bạn chưa sửa so với những bản đã phát hành, kể cả `mpv.conf`. `mpv.conf` và `script-opts/protocol_hook.conf` bạn đã sửa được giữ. Nếu `mpv.conf` đó chưa nạp `local.conf`, công cụ in ra dòng cần thêm. Chỉ dùng `--replace` sau khi xem các xung đột được báo. Cờ này chỉ áp dụng cho mpv.
 - Nếu tiến trình bị ngắt, xem `status` rồi chạy `rollback` riêng cho thành phần báo gián đoạn. Sao lưu áp dụng cho các tệp mà bộ cài quản lý. Hãy sao lưu toàn bộ hồ sơ riêng nếu cần giữ cả lịch sử, mật khẩu và tiện ích.
 
 ## Tạo lại ZIP từ mã nguồn

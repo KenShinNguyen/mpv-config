@@ -46,8 +46,11 @@ Công cụ chạy theo yêu cầu, không cài dịch vụ nền.
 
 ## Những tệp được quản lý
 
-- Giữ `mpv.conf` và `script-opts/protocol_hook.conf` hiện có, kể cả khi dùng `--replace`.
-  Lần đầu, tệp khác nội dung nguồn ngoài [changes.txt](changes.txt) cũng được giữ,
+- Tệp trùng một phiên bản cũ trong lịch sử git là tệp bạn chưa sửa nên được cập nhật,
+  kể cả `mpv.conf`. Nguồn phải có đủ lịch sử. Với shallow clone, chạy `git fetch --unshallow`.
+- Giữ `mpv.conf` và `script-opts/protocol_hook.conf` bạn đã sửa, kể cả khi dùng `--replace`.
+  Nếu `mpv.conf` đó chưa nạp `local.conf`, công cụ in ra dòng cần thêm.
+  Lần đầu, tệp bạn đã sửa nằm ngoài [changes.txt](changes.txt) cũng được giữ,
   ngoại trừ hai tệp chương trình proxy khi chọn `--with-proxy`.
 - Thêm tệp còn thiếu. Lần sau tự cập nhật tệp đã quản lý nếu người dùng chưa sửa.
   Nếu có chỉnh sửa, công cụ dừng để bảo vệ thay đổi. Tệp đã bị loại khỏi nguồn

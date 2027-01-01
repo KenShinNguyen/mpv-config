@@ -10,13 +10,16 @@ import subprocess
 import sys
 import tempfile
 
-from inventory import ROOT, REPOS, PROXY, PERSONAL, compatibility, config_files, digest
+from inventory import (ROOT, REPOS, PROXY, PERSONAL, compatibility, config_files, digest,
+                       known_versions, text_digest)
 from transaction import Store, checked, checksum
 
 
 def fetch(root):
     for repo in REPOS:
-        subprocess.run(['git', 'clone', '--depth=1',
+        # mpv-config needs its history to recognise files from older releases.
+        depth = [] if repo == 'mpv-config' else ['--depth=1']
+        subprocess.run(['git', 'clone', *depth,
                         f'https://github.com/KenShinNguyen/{repo}.git', str(root / repo)],
                        check=True, timeout=300)
 
@@ -79,16 +82,20 @@ def plan(store, repo, proxy, replace, tracked=None):
     candidates.update(proxy)
     head = store.head()
     managed = store.record(head)['managed'] if head else {}
+    released = known_versions(repo, files)
     updates, conflicts = {}, []
     for name, (src, executable) in candidates.items():
         dest = checked(cfg, name)
         old = checksum(dest)
-        if old is not None and name in PERSONAL:
-            continue
         data = src.read_bytes()
         new = digest(data)
         if old != new:
-            if old is not None and old != managed.get(name):
+            if (old is not None and old != managed.get(name)
+                    and (text_digest(dest.read_bytes()), name) not in released):
+                # Neither installed by us nor any released version: a local edit.
+                if name in PERSONAL:
+                    print('Keep your', name)
+                    continue
                 if name not in changes and name not in proxy and name not in managed:
                     print('Keep local', name)
                     continue
@@ -98,6 +105,11 @@ def plan(store, repo, proxy, replace, tracked=None):
             print('Add' if old is None else 'Replace', name)
             updates[name] = (data, executable, old)
         managed[name] = new
+    conf = checked(cfg, 'mpv.conf')
+    if 'mpv.conf' not in updates and conf.exists() and not re.search(
+            rb'(?m)^[ \t]*(?:--)?include[ \t]*=.*local\.conf', conf.read_bytes()):
+        print('Warning: your mpv.conf does not load local.conf. Add this as its last line:')
+        print('  include="~~/local.conf"')
     if conflicts:
         raise ValueError('Review local changes before using --replace: ' + ', '.join(conflicts))
     return updates, managed

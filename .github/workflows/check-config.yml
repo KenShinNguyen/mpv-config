@@ -96,6 +96,8 @@ jobs:
       - uses: actions/checkout@v6
         with:
           path: mpv-config
+          # build_suite.py liệt kê mọi phiên bản cũ của từng tệp cấu hình.
+          fetch-depth: 0
       - uses: actions/checkout@v6
         with:
           repository: KenShinNguyen/FirefoxTweaksVN
