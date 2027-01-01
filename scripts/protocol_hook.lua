@@ -14,6 +14,7 @@
 --      bi tu choi vi dau cach giua cac link; mpvy nhan ca batch.
 --   8. safe_link(): link va phu de tu trinh duyet phai co scheme mang trong
 --      LINK_SCHEMES; khong mo file tren may hay duong dan UNC (//may/share).
+--   9. safe_playlist(): playlist tai ve file tam cung chi duoc tro ra mang.
 --
 -- SHELL INJECTION -- vi sao phai doi:
 -- Script nay la handler cho scheme mpv://, tuc URL den THANG TU TRINH DUYET.
@@ -332,6 +333,69 @@ local function safe_link(url, what)
     return url
 end
 
+-- iptv() luu playlist tu mang vao file tam, nen mpv coi no la playlist tren may
+-- va KHONG chan file:// hay \\may-la\share ben trong nhu khi mo thang tu mang.
+-- Vi vay loc o day: moi muc (va URI="..." trong the HLS, VD #EXT-X-KEY) duoc
+-- ghep thanh URL day du theo dia chi playlist roi phai qua safe_link().
+-- Tra ve noi dung da loc (nil neu khong con muc nao) va so dong bi bo.
+local function safe_playlist(text, url)
+    local scheme, host, path = url:match('^(%a[%w+.-]*)://([^/?#]+)([^?#]*)')
+    if not scheme then return nil, 0 end
+    scheme = scheme:lower() == 'http' and 'http:' or 'https:'
+    local origin = scheme..'//'..host
+    local dir = path:match('^.*/') or '/'
+
+    local function resolve(link)
+        link = link:gsub(' ', '%%20')
+        if link:find('^%a[%w+.-]*://') then
+            -- da la URL day du
+        elseif link:sub(1, 2) == '//' then
+            link = scheme..link
+        elseif link:sub(1, 1) == '/' then
+            link = origin..link
+        else
+            link = origin..dir..link
+        end
+        return (safe_link(link, 'muc trong playlist'))
+    end
+
+    -- ffmpeg mo ca cac URI="..." nay. data: la khoa nam san trong playlist,
+    -- khong mo gi ca. URI khong co dau nhay la sai chuan nen bo ca dong.
+    local function tag(line)
+        local ok = not line:find('URI=[^"]') and not line:find('URI=$')
+        line = line:gsub('URI="([^"]*)"?', function(value)
+            local link = value
+            if not value:find('^data:') or value:find(URL_FORBIDDEN) then
+                link = resolve(value)
+            end
+            if not link then ok = false; return end
+            return 'URI="'..link..'"'
+        end)
+        return ok and line or nil
+    end
+
+    -- Dong dau luon la #EXTM3U, de mpv khong nhan nham thanh dinh dang khac
+    -- (EDL, ffconcat...) ma bo loc nay khong hieu.
+    local out, entries, dropped = {'#EXTM3U'}, 0, 0
+    text = text:gsub('^\239\187\191', ''):gsub('%z', '')
+    for line in text:gmatch('[^\r\n]+') do
+        line = line:match('^%s*(.-)%s*$')
+        if line ~= '' and line ~= '#EXTM3U' then
+            local is_tag = line:sub(1, 1) == '#'
+            local kept
+            if is_tag then kept = tag(line) else kept = resolve(line) end
+            if kept then
+                out[#out + 1] = kept
+                if not is_tag then entries = entries + 1 end
+            else
+                dropped = dropped + 1
+            end
+        end
+    end
+    if entries == 0 then return nil, dropped end
+    return table.concat(out, '\n')..'\n', dropped
+end
+
 local function reject(reason)
     msg.error('tu choi: '..tostring(reason))
     mp.osd_message('protocol_hook: tu choi URL khong an toan', 4)
@@ -348,15 +412,6 @@ local function run(args)
     -- Only the executable name, never the path, URL, proxy or arguments.
     msg.info('run: '..(args[1]:match('[^/\\]+$') or 'external tool'))
     mp.commandv('run', unpack(args))
-end
-
-function magiclines(s)
-        if s:sub(-1)~="\n" then s=s.."\n" end
-        return s:gmatch("(.-)\n")
-end
-
-local function getDomain(url)
-    return split(url, '/')[2]
 end
 
 local function livestreamer(url, referer, proxy, hls)
@@ -489,7 +544,6 @@ local function iptv(url, opts, hls)
     local cmdmpv = ''
     local stdout = ''
     local stdfin = ''
-    local domain = getDomain(url)
     -- Khong duoc co khoang trang cuoi: day la phan tu argv[0], di thang
     -- vao execvp/CreateProcess chu khong qua shell de duoc cat bo.
     curlpath = tool('curl.exe', 'curl')
@@ -503,14 +557,12 @@ local function iptv(url, opts, hls)
 		args = args
 	}
 	if p.stdout then
-        for line in magiclines(p.stdout) do
-            if (line:find('/') == 1) then
-                stdout = stdout..'https://'..domain..line..'\n'
-            else
-                stdout = stdout..line..'\n'
-            end
+        local dropped
+        stdout, dropped = safe_playlist(p.stdout, url)
+        if dropped > 0 then
+            msg.warn('bo '..dropped..' dong playlist khong tro ra mang')
         end
-        --stdout = string.gsub(stdout, '/hls/', 'https://'..domain..'/hls/')
+        if not stdout then return reject('playlist khong co link mang nao') end
         local dummy = temp_file('mpv-protocol-hook.m3u8')
         local f = io.open(dummy, 'w')
         if not f then return reject('khong tao duoc playlist tam') end

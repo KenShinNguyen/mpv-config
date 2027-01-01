@@ -5,7 +5,8 @@ from pathlib import Path
 import sys
 import zipfile
 
-from inventory import ROOT, compatibility, config_files, digest
+from inventory import (ROOT, VERSIONS, compatibility, config_files, digest, format_versions,
+                       released_versions, shallow, text_digest)
 from transaction import checked
 
 SOURCES = ROOT.parent
@@ -16,6 +17,8 @@ import firefox_profiles
 
 
 def build(output):
+    if shallow(ROOT):
+        raise ValueError('Full Git history is required, run: git fetch --unshallow')
     versions = compatibility(SOURCES)
     presets = firefox_profiles.load(FF)
     config = sorted(set().union(*(config_files(ROOT, platform)[0]
@@ -31,6 +34,8 @@ def build(output):
                            'tools/update/transaction.py', 'tools/update/inventory.py',
                            'tools/update/manage.py', 'tools/update/browser.py',
                            'docs/playback-dashboard.png'])
+    data[ROOT.name + '/' + VERSIONS] = format_versions(
+        released_versions(ROOT, config) | {(text_digest((ROOT / f).read_bytes()), f) for f in config})
     include(FF, ['LICENSE', 'firefox/presets.json', 'tools/firefox_profiles.py', 'mpv/README.md',
                  'mpv/scripts/protocol_hook.lua', 'mpv/script-opts/protocol_hook.conf',
                  'tools/compatibility.json', 'userscript/Handlers Helper.user.js',

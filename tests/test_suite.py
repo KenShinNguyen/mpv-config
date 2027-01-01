@@ -116,6 +116,10 @@ class SuiteTests(unittest.TestCase):
         bundle = self.root / 'Firefox-mpv-2.0'
         for name, prefs in self.presets.items():
             self.assertEqual(profiles.parse((bundle / 'presets' / name / 'user.js').read_bytes()), prefs)
+        # The ZIP has no Git history, so it carries the list of released files.
+        released = suite.inventory.known_versions(bundle / 'mpv-config', [])
+        old = subprocess.check_output(['git', 'show', 'd45c7dc:mpv.conf'], cwd=ROOT)
+        self.assertIn((suite.inventory.text_digest(old), 'mpv.conf'), released)
         command = [sys.executable, 'suite.py', 'check']
         subprocess.run(command, cwd=bundle, check=True, capture_output=True)
         (bundle / 'mpv-config/input.conf').write_bytes(b'changed')

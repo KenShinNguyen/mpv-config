@@ -9,6 +9,9 @@ ROOT = Path(__file__).resolve().parents[2]
 REPOS = ('mpv-config', 'FirefoxTweaksVN', 'mpv-http-ytproxy')
 HOOK = 'scripts/protocol_hook.lua'
 PROXY = 'scripts/http-ytproxy/'
+CONFIG = ('scripts', 'fonts', 'shaders', 'script-opts', 'mpv.conf', 'profiles.conf', 'input.conf',
+          'local.conf.example')
+VERSIONS = 'tools/update/versions.txt'  # only in ZIPs, which have no Git history
 PERSONAL = {'mpv.conf', 'script-opts/protocol_hook.conf'}
 
 
@@ -25,11 +28,59 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def text_digest(data):
+    # Git may check text out with CRLF, so text is hashed without CR. NUL means binary.
+    return digest(data if b'\0' in data else data.replace(b'\r', b''))
+
+
+def shallow(repo):
+    return git(repo, 'rev-parse', '--is-shallow-repository') != 'false'
+
+
+def released_versions(repo, files):
+    """Return {(text_digest, path)} for every version of files reachable from HEAD."""
+    files = set(files)
+    # --full-history and -m keep versions that only existed on a merged branch.
+    log = git(repo, '-c', 'core.quotePath=false', 'log', '-m', '--full-history', '--raw',
+              '--no-abbrev', '--no-renames', '--format=', 'HEAD', '--', *CONFIG)
+    blobs = set()
+    for line in log.splitlines():
+        info, path = line.split('\t', 1)
+        blob = info.split()[3]
+        if path in files and blob.strip('0'):
+            blobs.add((blob, path))
+    hashes = {}
+    ids = sorted({blob for blob, _ in blobs})
+    out = subprocess.check_output(['git', 'cat-file', '--batch'], cwd=repo,
+                                  input=('\n'.join(ids) + '\n').encode())
+    start = 0
+    for blob in ids:
+        end = out.index(b'\n', start)
+        size = int(out[start:end].split()[2])
+        hashes[blob] = text_digest(out[end + 1:end + 1 + size])
+        start = end + size + 2
+    return {(hashes[blob], path) for blob, path in blobs}
+
+
+def format_versions(versions):
+    return ''.join(f'{h}  {f}\n' for h, f in sorted(versions, key=lambda v: v[::-1])).encode()
+
+
+def known_versions(repo, files):
+    """Released versions, from the list in a ZIP or from Git history."""
+    bundled = repo / VERSIONS
+    if bundled.is_file():
+        return {tuple(line.split('  ', 1))
+                for line in bundled.read_text(encoding='utf-8').splitlines()}
+    if shallow(repo):
+        print('Shallow clone: older releases look like local edits. Run git fetch --unshallow.')
+    return released_versions(repo, files)
+
+
 def config_files(repo, platform, tracked=None):
     files = tracked
     if files is None:
-        files = git(repo, 'ls-files', '-z', 'scripts', 'fonts', 'shaders', 'script-opts',
-                    'mpv.conf', 'profiles.conf', 'input.conf', 'local.conf.example').rstrip('\0').split('\0')
+        files = git(repo, 'ls-files', '-z', *CONFIG).rstrip('\0').split('\0')
     ziggy = 'ziggy-' + {'win32': 'windows.exe', 'darwin': 'darwin', 'linux': 'linux'}[platform]
     files = [f for f in files if not f.startswith('scripts/uosc/bin/ziggy-') or f.endswith('/' + ziggy)]
     for f in files:
