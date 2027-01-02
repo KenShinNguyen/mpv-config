@@ -1,4 +1,4 @@
-"""FirefoxTweaksVN + mpv-config + mpv-http-ytproxy, v2.1. Preview unless --apply."""
+"""FirefoxTweaksVN + mpv-config + mpv-http-ytproxy. Preview unless --apply."""
 import argparse
 from contextlib import ExitStack
 import os
@@ -29,8 +29,6 @@ def inputs():
     if not BUNDLED:
         return inventory.compatibility(SOURCES), None
     bundle = read(HERE / 'manifest.json')
-    if bundle['version'] != '2.1':
-        raise ValueError('Unsupported bundle version')
     for name, expected in bundle['sha256'].items():
         if checksum(checked(HERE, name)) != expected:
             raise ValueError('Missing or changed package file: ' + name)
@@ -41,7 +39,7 @@ def inputs():
 
 
 def info(versions):
-    print('Firefox + mpv 2.1')
+    print('Firefox + mpv', read(HERE / 'manifest.json')['version'] if BUNDLED else '(source)')
     for repo, commit in versions['commits'].items():
         print(repo, commit)
     for name in ('mpv', 'yt-dlp', 'cargo'):

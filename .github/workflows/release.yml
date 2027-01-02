@@ -1,0 +1,139 @@
+name: release
+
+# Đẩy tag v* thì workflow kiểm thử, đóng gói bộ cài Firefox + mpv rồi đăng ZIP
+# lên trang Releases. Chạy tay (Run workflow) để bổ sung ZIP cho tag đã có.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag đã có, ví dụ v2.1'
+        required: true
+        type: string
+  # PR sửa phần đóng gói thì chỉ đóng gói thử, không phát hành.
+  pull_request:
+    paths: [.github/workflows/release.yml, suite.py, tools/update/build_suite.py]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref }}
+
+env:
+  TAG: ${{ github.event_name == 'pull_request' && 'v0-test' || inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Kiểm tra tên tag
+        run: |
+          if [[ ! $TAG =~ ^v[0-9]+(\.[0-9]+)*(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Tag phải có dạng v2.2 hoặc v2.2-rc1"
+            exit 1
+          fi
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || format('refs/tags/{0}', env.TAG) }}
+          path: mpv-config
+          # build_suite.py liệt kê mọi phiên bản cũ của từng tệp cấu hình.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: KenShinNguyen/FirefoxTweaksVN
+          ref: main
+          path: FirefoxTweaksVN
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: KenShinNguyen/mpv-http-ytproxy
+          ref: main
+          path: mpv-http-ytproxy
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Kiểm thử
+        run: |
+          python3 mpv-config/tools/update/manage.py check
+          python3 mpv-config/tests/test_suite.py -v
+
+      - name: Đóng gói và kiểm tra ZIP
+        run: |
+          version=${TAG#v}
+          zip=Firefox-mpv-$version-GitHub.zip
+          mkdir dist
+          SUITE_VERSION=$version python3 mpv-config/tools/update/build_suite.py "dist/$zip"
+          (cd dist && sha256sum "$zip" > "$zip.sha256")
+          unzip -q "dist/$zip" -d unpacked
+          # Bản 2.1 trở về trước ghi cứng số phiên bản, nên phải so lại với tag.
+          if [[ ! -d unpacked/Firefox-mpv-$version ]]; then
+            echo "::error::Gói tạo ra là $(ls unpacked), không khớp tag $TAG"
+            exit 1
+          fi
+          python3 "unpacked/Firefox-mpv-$version/suite.py" check
+
+      # Ghi chú lấy từ nhánh đang chạy workflow, để tag cũ cũng dùng được.
+      - name: Lấy ghi chú phát hành
+        run: |
+          notes=docs/releases/$TAG.md
+          if git -C mpv-config cat-file -e "$GITHUB_SHA:$notes" 2>/dev/null; then
+            git -C mpv-config show "$GITHUB_SHA:$notes" > dist/notes.md
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: dist
+          compression-level: 0
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: dist
+      - name: Đăng lên Releases
+        working-directory: dist
+        run: |
+          zip=Firefox-mpv-${TAG#v}-GitHub.zip
+          sha256sum -c "$zip.sha256"
+          if [[ ! -f notes.md ]]; then
+            {
+              echo "**Tải \`$zip\` trong mục Assets** để có đủ bộ cài. Các gói “Source code” tự động của GitHub chỉ chứa repo mpv-config."
+              echo
+              gh api "repos/$GH_REPO/releases/generate-notes" -f tag_name="$TAG" --jq .body
+            } > notes.md
+          fi
+          printf '\nSHA-256 của ZIP: `%s`\n' "$(cut -d' ' -f1 "$zip.sha256")" >> notes.md
+
+          # Tag tạo từ trang Releases đã có sẵn bản phát hành: chỉ thêm phần còn thiếu.
+          if gh release view "$TAG" --json body,assets > release.json; then
+            if jq -e --arg zip "$zip" 'any(.assets[]; .name == $zip)' release.json > /dev/null; then
+              echo "::error::$TAG đã có $zip. Xóa tệp đó trên trang Releases nếu muốn đóng gói lại."
+              exit 1
+            fi
+            gh release upload "$TAG" "$zip" "$zip.sha256"
+            if jq -e '.body == ""' release.json > /dev/null; then
+              gh release edit "$TAG" --notes-file notes.md
+            fi
+          else
+            flags=(--verify-tag --title "Firefox + mpv ${TAG#v}" --notes-file notes.md)
+            if [[ $TAG == *-* ]]; then flags+=(--prerelease); fi
+            # gh chỉ công khai bản phát hành sau khi tải xong mọi tệp.
+            gh release create "$TAG" "$zip" "$zip.sha256" "${flags[@]}"
+          fi

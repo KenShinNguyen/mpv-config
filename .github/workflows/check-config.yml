@@ -112,9 +112,9 @@ jobs:
           persist-credentials: false
       - run: python3 mpv-config/tools/update/manage.py check
       - run: python3 mpv-config/tests/test_suite.py -v
-      - run: python3 mpv-config/tools/update/build_suite.py Firefox-mpv-2.1.zip
+      - run: python3 mpv-config/tools/update/build_suite.py Firefox-mpv.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Firefox-mpv-2.1
-          path: Firefox-mpv-2.1.zip
+          name: Firefox-mpv
+          path: Firefox-mpv.zip
           compression-level: 0
