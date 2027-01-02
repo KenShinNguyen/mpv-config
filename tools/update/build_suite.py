@@ -1,7 +1,9 @@
 """Assemble one source-based installer for Linux, Windows and macOS."""
 import argparse
 import json
+import os
 from pathlib import Path
+import re
 import sys
 import zipfile
 
@@ -17,6 +19,10 @@ import firefox_profiles
 
 
 def build(output):
+    # The release workflow sets this from the tag.
+    version = os.environ.get('SUITE_VERSION') or 'dev'
+    if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z.-]*', version):
+        raise ValueError('Invalid version: ' + version)
     if shallow(ROOT):
         raise ValueError('Full Git history is required, run: git fetch --unshallow')
     versions = compatibility(SOURCES)
@@ -45,12 +51,12 @@ def build(output):
     include(PROXY, ['LICENSE', 'README.md', 'Cargo.toml', 'Cargo.lock', 'compatibility.json',
                     'main.lua', 'benchmark.py', 'tests/measure-hls.lua', 'Compare-HLS-M1.command',
                     'src/main.rs', 'src/adaptive.rs', 'src/dash.rs', 'src/hls.rs'])
-    manifest = {'version': '2.1', 'sources': versions, 'config': config,
+    manifest = {'version': version, 'sources': versions, 'config': config,
                 'sha256': {name: digest(content) for name, content in data.items()}}
     data['manifest.json'] = (json.dumps(manifest, indent=2, sort_keys=True) + '\n').encode()
     with zipfile.ZipFile(output, 'x', compression=zipfile.ZIP_DEFLATED) as archive:
         for name, content in sorted(data.items()):
-            entry = zipfile.ZipInfo('Firefox-mpv-2.1/' + name)
+            entry = zipfile.ZipInfo(f'Firefox-mpv-{version}/' + name)
             entry.create_system = 3
             entry.external_attr = (0o100755 if name.endswith('.command') else 0o100644) << 16
             archive.writestr(entry, content, compress_type=zipfile.ZIP_DEFLATED)

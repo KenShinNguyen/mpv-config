@@ -1,4 +1,4 @@
-# Firefox + mpv 2.1
+# Firefox + mpv
 
 Dùng `suite.py` để chọn hồ sơ Firefox, cài hoặc cập nhật cấu hình mpv và tùy chọn thêm mpv-http-ytproxy. Mặc định, `install` và `rollback` chỉ hiện những thay đổi dự kiến. Thêm `--apply` mới ghi vào thư mục đích.
 
@@ -91,5 +91,23 @@ Trong repo mpv-config với hai repo còn lại bên cạnh, chạy các lệnh 
 
 ```sh
 python3 tests/test_suite.py -v
-python3 tools/update/build_suite.py Firefox-mpv-2.1.zip
+python3 tools/update/build_suite.py Firefox-mpv.zip
 ```
+
+Gói tạo theo cách này ghi phiên bản `dev`. Đặt biến môi trường `SUITE_VERSION` nếu cần số khác.
+
+## Phát hành bản mới
+
+Đẩy một tag `v*` nằm trên `master`. Số phiên bản lấy từ tag, không cần sửa tệp nào.
+
+```sh
+git switch master && git pull
+git tag v2.2
+git push origin v2.2
+```
+
+GitHub Actions kiểm thử, đóng gói với nhánh `main` mới nhất của hai repo còn lại, rồi đăng ZIP và tệp `.sha256` lên trang Releases. Nếu `protocol_hook.lua` chưa đồng bộ hoặc kiểm thử lỗi, sẽ không có gì được đăng. Tag có dấu gạch ngang như `v2.2-rc1` được đánh dấu là bản thử nghiệm.
+
+- Muốn tự viết ghi chú, thêm `docs/releases/v2.2.md` trước khi tạo tag. Nếu không có, GitHub tự liệt kê các PR đã gộp.
+- Nếu bản phát hành đã có sẵn, workflow thêm tệp còn thiếu và chỉ điền mô tả khi mô tả đang trống. ZIP đã đăng không bị ghi đè.
+- Để bổ sung ZIP cho tag cũ, mở **Actions → release → Run workflow** và nhập tag. Áp dụng cho v2.1 trở đi.

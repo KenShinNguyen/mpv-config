@@ -2,6 +2,7 @@
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
@@ -107,13 +108,14 @@ class SuiteTests(unittest.TestCase):
         self.assertFalse(self.user.exists())
 
     def test_bundle_runs_without_git_and_detects_changes(self):
+        self.enterContext(patch.dict(os.environ, SUITE_VERSION='9.8'))
         archive = self.root / 'suite.zip'
         build_suite.build(archive)
         with zipfile.ZipFile(archive) as z:
             for name in z.namelist():
                 self.assertFalse(name.endswith(('.pem', '.log', 'prefs.js', '.pyc')))
             z.extractall(self.root)
-        bundle = self.root / 'Firefox-mpv-2.1'
+        bundle = self.root / 'Firefox-mpv-9.8'
         for name, prefs in self.presets.items():
             self.assertEqual(profiles.parse((bundle / 'presets' / name / 'user.js').read_bytes()), prefs)
         # The ZIP has no Git history, so it carries the list of released files.
@@ -121,7 +123,8 @@ class SuiteTests(unittest.TestCase):
         old = subprocess.check_output(['git', 'show', 'd45c7dc:mpv.conf'], cwd=ROOT)
         self.assertIn((suite.inventory.text_digest(old), 'mpv.conf'), released)
         command = [sys.executable, 'suite.py', 'check']
-        subprocess.run(command, cwd=bundle, check=True, capture_output=True)
+        checked = subprocess.run(command, cwd=bundle, check=True, capture_output=True)
+        self.assertIn(b'Firefox + mpv 9.8', checked.stdout)
         (bundle / 'mpv-config/input.conf').write_bytes(b'changed')
         failed = subprocess.run(command, cwd=bundle, capture_output=True)
         self.assertNotEqual(failed.returncode, 0)
