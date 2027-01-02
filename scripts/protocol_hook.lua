@@ -16,6 +16,7 @@
 --      LINK_SCHEMES; khong mo file tren may hay duong dan UNC (//may/share).
 --   9. safe_playlist(): playlist tai ve file tam cung chi duoc tro ra mang.
 --  10. file_title(): ten file do trang web dat khong ra khoi thu muc tai duoc.
+--  11. iptv(): curl co gioi han thoi gian, va bo playlist tai do.
 --
 -- SHELL INJECTION -- vi sao phai doi:
 -- Script nay la handler cho scheme mpv://, tuc URL den THANG TU TRINH DUYET.
@@ -550,13 +551,17 @@ local function iptv(url, opts, hls)
     curlpath = tool('curl.exe', 'curl')
     mpvpath = tool('mpv.exe', 'mpv')
 
-	local args = {curlpath, url, "-L", '-s'}
+	-- Gioi han thoi gian: may chu khong tra loi se giu hook on_load, mpv dung im.
+	local args = {curlpath, url, "-L", '-s', '--connect-timeout', '10', '--max-time', '30'}
 	local p = mp.command_native{
 		name = "subprocess",
 		capture_stdout = true,
 		playback_only = false,
 		args = args
 	}
+	if not p or p.status ~= 0 then
+        return reject('khong tai duoc playlist')
+    end
 	if p.stdout then
         local dropped
         stdout, dropped = safe_playlist(p.stdout, url)

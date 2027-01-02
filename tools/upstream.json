@@ -1,0 +1,118 @@
+{
+  "scripts/uosc": {
+    "page": "https://github.com/tomasklaen/uosc/releases",
+    "url": "https://raw.githubusercontent.com/tomasklaen/uosc/HEAD/src/uosc/main.lua",
+    "version": "^local uosc_version = '([^']+)'",
+    "seen": "5.13.0"
+  },
+  "scripts/thumbfast.lua": {
+    "page": "https://github.com/po5/thumbfast",
+    "url": "https://raw.githubusercontent.com/po5/thumbfast/HEAD/thumbfast.lua",
+    "seen": "efeb0280399d1e74000421e314b9a915dcefafaa422caaac57277e6cf6d57c94"
+  },
+  "scripts/memo.lua": {
+    "page": "https://github.com/po5/memo",
+    "url": "https://raw.githubusercontent.com/po5/memo/HEAD/memo.lua",
+    "seen": "8670f52375a8d6602d46716734e65f0189048f99d40854f95bd043be9386309e"
+  },
+  "scripts/evafast.lua": {
+    "page": "https://github.com/po5/evafast",
+    "url": "https://raw.githubusercontent.com/po5/evafast/HEAD/evafast.lua",
+    "seen": "524a96847c2cd15eeb5797f6c3b8377748c7bc43fbd3385ba2613c010222c21d"
+  },
+  "scripts/quality-menu.lua": {
+    "page": "https://github.com/natural-harmonia-gropius/mpv-quality-menu",
+    "url": "https://raw.githubusercontent.com/natural-harmonia-gropius/mpv-quality-menu/HEAD/quality-menu.lua",
+    "seen": "8f55c219747ec785e4e2abf4b690c57619d8d38c7a0a51ab506c70af7938b99e"
+  },
+  "scripts/streamsave.lua": {
+    "page": "https://github.com/Sagnac/streamsave",
+    "url": "https://raw.githubusercontent.com/Sagnac/streamsave/HEAD/streamsave.lua",
+    "seen": "917163d0895972b130f10558ee5ccca6749a1df3d626efcdc44464b0fc4836aa"
+  },
+  "scripts/webm.lua": {
+    "page": "https://github.com/serenae-fansubs/mpv-webm/releases",
+    "url": "https://github.com/serenae-fansubs/mpv-webm/releases/download/latest/webm.lua",
+    "seen": "01dd4551a7b8d1ed183e265d655735caf1e23a768e0cb43f82366ea93aa91a37"
+  },
+  "scripts/clipshot.lua": {
+    "page": "https://github.com/ObserverOfTime/mpv-scripts",
+    "url": "https://raw.githubusercontent.com/ObserverOfTime/mpv-scripts/HEAD/clipshot.lua",
+    "seen": "1cccc2f6a1f756080b44083b0bc302ab07fcd7050c8e9b605bd350c26781b0ad"
+  },
+  "scripts/slicing_copy.lua": {
+    "page": "https://github.com/snylonue/mpv_slicing_copy",
+    "url": "https://raw.githubusercontent.com/snylonue/mpv_slicing_copy/HEAD/slicing_copy.lua",
+    "seen": "f5d4c706e1c0775adf856fef571972e251731f5542526a44a8458ed423cdb142"
+  },
+  "scripts/ytsub.lua": {
+    "page": "https://github.com/Idlusen/mpv-ytsub",
+    "url": "https://raw.githubusercontent.com/Idlusen/mpv-ytsub/HEAD/ytsub.lua",
+    "seen": "95c5c823c21e0baa524632a48d293398a6e1781c40fa132de847024b5ea00a8c"
+  },
+  "scripts/autocrop.lua": {
+    "page": "https://github.com/mpv-player/mpv",
+    "url": "https://raw.githubusercontent.com/mpv-player/mpv/HEAD/TOOLS/lua/autocrop.lua",
+    "seen": "fe59abcb46807caec7c858dfe53158cc9a9ef5276357405d4bab8f0fce6ceee6"
+  },
+  "shaders/ArtCNN_C4F16_DS.glsl": {
+    "page": "https://github.com/Artoriuz/ArtCNN",
+    "url": "https://raw.githubusercontent.com/Artoriuz/ArtCNN/HEAD/GLSL/ArtCNN_C4F16_DS.glsl",
+    "seen": "57df650fddec3969e17799f5522c9b03dd2d33b1aeace237fef216bf3858125a"
+  },
+  "shaders/ArtCNN_C4F32_DS.glsl": {
+    "page": "https://github.com/Artoriuz/ArtCNN",
+    "url": "https://raw.githubusercontent.com/Artoriuz/ArtCNN/HEAD/GLSL/ArtCNN_C4F32_DS.glsl",
+    "seen": "a04c9cba6fbb8e6db9239d61848390208aedf8e348ef116e12174c803d22077e"
+  },
+  "shaders/CfL_Prediction.glsl": {
+    "page": "https://github.com/Artoriuz/glsl-chroma-from-luma-prediction",
+    "url": "https://raw.githubusercontent.com/Artoriuz/glsl-chroma-from-luma-prediction/HEAD/CfL_Prediction.glsl",
+    "seen": "f9d12d38d4bab4d9db266b5982c81fadca907396212e22fd8b2c1ca2f317b716"
+  },
+  "shaders/nlmeans.glsl": {
+    "page": "https://github.com/AN3223/dotfiles",
+    "url": "https://raw.githubusercontent.com/AN3223/dotfiles/HEAD/.config/mpv/shaders/nlmeans.glsl",
+    "seen": "25eafbf1d743342fd8c531ed27cb0b8d23cd4bba2f244c6a0afd3c4931e91e21"
+  },
+  "shaders/hdeband.glsl": {
+    "page": "https://github.com/AN3223/dotfiles",
+    "url": "https://raw.githubusercontent.com/AN3223/dotfiles/HEAD/.config/mpv/shaders/hdeband.glsl",
+    "seen": "bcca060b5bf46caf7dac7b74392bc2817b9cc3d4fc5fcade49af35e2b0432b3d"
+  },
+  "shaders/ravu-lite-ar-r4.hook": {
+    "page": "https://github.com/bjin/mpv-prescalers",
+    "url": "https://raw.githubusercontent.com/bjin/mpv-prescalers/HEAD/gather/ravu-lite-ar-r4.hook",
+    "seen": "193fd848c68b2ff8dc41f5c6111e080a0b2b89414b8c77006f56a6d7ec981c4d"
+  },
+  "shaders/ravu-r4.hook": {
+    "page": "https://github.com/bjin/mpv-prescalers",
+    "url": "https://raw.githubusercontent.com/bjin/mpv-prescalers/HEAD/gather/ravu-r4.hook",
+    "seen": "437e0dd59f33997f3f0c4a40c82adbd3d8a2d71602732e3ed3d7ecc89a602a80"
+  },
+  "shaders/ravu-zoom-ar-r3.hook": {
+    "page": "https://github.com/bjin/mpv-prescalers",
+    "url": "https://raw.githubusercontent.com/bjin/mpv-prescalers/HEAD/gather/ravu-zoom-ar-r3.hook",
+    "seen": "02efb7750b6ec36d596f87aa4faadd79761eb188aa017ffa6886c9e3ad3ff66b"
+  },
+  "shaders/nnedi3-nns64-win8x4.hook": {
+    "page": "https://github.com/bjin/mpv-prescalers",
+    "url": "https://raw.githubusercontent.com/bjin/mpv-prescalers/HEAD/gather/nnedi3-nns64-win8x4.hook",
+    "seen": "713ba88762ce87210c4594e67fc41d0d1a944dc24ab6a8a44c4c5a5d2d40df4a"
+  },
+  "shaders/nnedi3-nns128-win8x4.hook": {
+    "page": "https://github.com/bjin/mpv-prescalers",
+    "url": "https://raw.githubusercontent.com/bjin/mpv-prescalers/HEAD/gather/nnedi3-nns128-win8x4.hook",
+    "seen": "7f30e9ffbe0529ab3191566c018caf7e42d125f595be0412efe9f45e9a3d285e"
+  },
+  "shaders/nnedi3-nns256-win8x4.hook": {
+    "page": "https://github.com/bjin/mpv-prescalers",
+    "url": "https://raw.githubusercontent.com/bjin/mpv-prescalers/HEAD/gather/nnedi3-nns256-win8x4.hook",
+    "seen": "2be3b3b1548e37dc1d8540e36e4d62be53d3b0f551410e508e140f05c74b349f"
+  },
+  "shaders/ravu-zoom-ar-r3-rgb.hook": {
+    "page": "https://github.com/bjin/mpv-prescalers",
+    "url": "https://raw.githubusercontent.com/bjin/mpv-prescalers/HEAD/ravu-zoom-ar-r3-rgb.hook",
+    "seen": "3262afa5a27ff7ee7c95c34f86ffeea69de8526c70de593bcb8d4bb09e0e919f"
+  }
+}

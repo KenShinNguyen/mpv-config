@@ -3,8 +3,19 @@ local p = s.props
 dofile('scripts/pip.lua')
 s.keys.toggle()
 assert(s.last() == 'apply-profile pip')
+-- Geometry is applied again after the window has shrunk.
+p.geometry = '100%:100%'
+local set, log = s.mp.set_property, {}
+function s.mp.set_property(k, v) log[#log + 1] = k .. '=' .. v; set(k, v) end
+s.fire(0.3)
+assert(table.concat(log, ' ') == 'geometry= geometry=100%:100%', table.concat(log, ' '))
 s.keys.toggle()
 assert(s.last() == 'apply-profile pip restore')
+-- Leaving PiP early must not move the restored window.
+s.keys.toggle()
+s.keys.toggle()
+assert(not s.timer and #log == 2)
+s.mp.set_property = set
 
 mp.options.read_options = function(o) o.drop_guard = true end
 dofile('scripts/auto-quality.lua')
