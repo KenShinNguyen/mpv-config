@@ -75,10 +75,13 @@ local function install(home, exe_dir, present, userprofile)
     assert(stub.hook, 'protocol_hook chua dang ky on_load hook')
 end
 
-local function dispatch(action, rawurl)
+local function dispatch(action, rawurl, params)
     stub.reset()
     info_log = {}
+    local query = {}
+    for k, v in pairs(params or {}) do query[#query + 1] = k .. '=' .. b64url(v) end
     stub.props['stream-open-filename'] = 'mpv://' .. action .. '/' .. b64url(rawurl)
+        .. (#query > 0 and '/?' .. table.concat(query, '&') or '')
     stub.hook()
     return stub.spawned
 end
@@ -174,6 +177,22 @@ stub.props['playlist-count'] = 1
 spawned = dispatch('ytdla', SITE)
 check('-f ba --extract-audio', after(spawned[1], '-f') == 'ba' and has(spawned[1], '--extract-audio'), joined(spawned))
 stub.pending[1]()
+
+io.write('== Referer va ten file tu trang web ==\n')
+local function output(title) return after(dispatch('ytdl', SITE, {title = title})[1], '-o') end
+spawned = dispatch('ytdl', SITE, {referer = 'https://example.com/xem?a=1&b=2', title = 'Tập 1: 100% $HOME'})
+check('chuyen Referer cho yt-dlp',
+      after(spawned[1], '--add-headers') == 'Referer:https://example.com/xem?a=1&b=2', joined(spawned))
+check('ten trang la dau ten file', after(spawned[1], '-o') == 'Tập 1_ 100_ _HOME [%(id)s].%(ext)s', joined(spawned))
+check('URL van o cuoi, sau --', spawned[1][#spawned[1]] == SITE and spawned[1][#spawned[1] - 1] == '--', joined(spawned))
+spawned = dispatch('ytdl', SITE)
+check('khong co thi khong them option',
+      not has(spawned[1], '--add-headers') and not has(spawned[1], '-o'), joined(spawned))
+check('khong ra khoi thu muc tai', output('../../etc/x') == '_.._etc_x [%(id)s].%(ext)s', output('../../etc/x'))
+check('khong mo rong thu muc nha', output('~/x') == '__x [%(id)s].%(ext)s', output('~/x'))
+check('khong chen truong cua mau', output('%(url)s') == '_(url)s [%(id)s].%(ext)s', output('%(url)s'))
+check('ten rong thi bo qua', output(' .. ') == nil, output(' .. '))
+check('cat ten dai, khong vo ky tu UTF-8', output('a' .. ('ậ'):rep(60)) == 'a' .. ('ậ'):rep(39) .. ' [%(id)s].%(ext)s')
 
 -- Compatibility with the FirefoxTweaksVN configuration.
 for _, setting in ipairs({'yes', 'no'}) do

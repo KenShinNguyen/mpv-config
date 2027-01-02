@@ -323,6 +323,10 @@ và tự thoát sau khi tải xong nếu chỉ mở để tải. Đóng mpv sớ
 yt-dlp chạy nền rồi thoát như bộ gọn FirefoxTweaksVN. Giá trị `no` cũng chạy nền
 nhưng không gửi lệnh thoát. Chỉ cài một bản `protocol_hook.lua`.
 
+`ytdl` và `ytdla` chuyển `referer=` cho yt-dlp, nên tải được từ máy chủ kiểm tra Referer.
+`title=<base64>` đặt tên tệp là `<tiêu đề> [<id>]`; ký tự tạo thư mục hoặc thuộc cú pháp
+mẫu tên của yt-dlp bị đổi thành `_`. Nút tải của userscript MPV-M3U8 dùng cả hai.
+
 Khi chuyển từ FirefoxTweaksVN cũ, thoát mpv và chuyển thư mục `scripts/ytproxy` ra ngoài
 `scripts` nếu có. Giữ lại `scripts/http-ytproxy` của bản mới.
 
