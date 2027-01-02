@@ -1,0 +1,57 @@
+name: upstream
+
+# Mỗi thứ Hai: báo bằng issue khi bản gốc của script hoặc shader đi kèm thay đổi,
+# và thử cấu hình với bản mpv mới nhất.
+on:
+  schedule:
+    - cron: '41 3 * * 1'
+  workflow_dispatch:
+  # Sửa phần này thì chạy thử, không tạo issue.
+  pull_request:
+    paths: [.github/workflows/upstream.yml, tools/check-upstream.py, tools/upstream.json, tests/full_config_smoke.sh]
+
+permissions:
+  contents: read
+
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: So với lần xem gần nhất
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: Bản gốc của script hoặc shader đi kèm có thay đổi
+        run: |
+          status=0
+          python3 tools/check-upstream.py > report.md || status=$?
+          cat report.md | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -s report.md ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            number=$(gh issue list --state open --limit 200 --json number,title \
+              --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')
+            if [ -n "$number" ]; then
+              gh issue edit "$number" --body-file report.md
+            else
+              gh issue create --title "$TITLE" --body-file report.md
+            fi
+          fi
+          exit "$status"
+
+  latest-mpv:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 10
+    steps:
+      - run: pacman -Syu --noconfirm --needed mpv
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - run: sh tests/full_config_smoke.sh
+      - run: sh tests/experience_smoke.sh

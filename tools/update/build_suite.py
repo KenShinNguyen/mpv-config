@@ -36,7 +36,8 @@ def build(output):
         for name in names:
             data[repo.name + '/' + name] = checked(repo, name).read_bytes()
 
-    include(ROOT, config + ['README.md', 'SUITE.md', 'tools/update/changes.txt', 'tools/update/compatibility.json',
+    licenses = sorted('licenses/' + path.name for path in (ROOT / 'licenses').iterdir())
+    include(ROOT, config + licenses + ['LICENSE', 'THIRD_PARTY.md', 'README.md', 'SUITE.md', 'tools/update/changes.txt', 'tools/update/compatibility.json',
                            'tools/update/transaction.py', 'tools/update/inventory.py',
                            'tools/update/manage.py', 'tools/update/browser.py',
                            'docs/playback-dashboard.png'])

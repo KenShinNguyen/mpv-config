@@ -17,6 +17,8 @@ stub.hook = nil
 -- stdout gia cho `yt-dlp -g`; test co the ghi de.
 stub.subprocess_stdout = 'https://direct.example/video.mp4\n'
 
+stub.subprocess_status = 0
+
 -- Subprocess bat dong bo (yt-dlp tai ve): ket qua tra ve cho callback, test
 -- co the ghi de. stub.async_auto = false de tu goi stub.pending[i]().
 stub.async_result = {status = 0, stdout = 'D:/mpv/video.mp4\n', stderr = ''}
@@ -55,7 +57,7 @@ function mp.command_native(t)
     if t[1] == 'expand-path' then return '/fake/mpv/config' end
     if t.name == 'subprocess' then
         table.insert(stub.spawned, t.args)
-        return {status = 0, stdout = stub.subprocess_stdout, stderr = ''}
+        return {status = stub.subprocess_status, stdout = stub.subprocess_stdout, stderr = ''}
     end
     return nil
 end

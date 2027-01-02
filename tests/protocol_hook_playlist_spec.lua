@@ -45,6 +45,12 @@ local function open(body, url, query)
 end
 
 local GOOD = 'https://cdn.example/1.ts'
+-- May chu khong tra loi khong duoc giu mpv dung im; playlist tai do thi bo.
+open('#EXTM3U\n' .. GOOD .. '\n')
+check('curl co gioi han thoi gian', table.concat(stub.spawned[1], ' '):find('--max-time 30', 1, true))
+stub.subprocess_status = 28
+check('qua thoi gian thi tu choi', open('#EXTM3U\n' .. GOOD .. '\n') == nil and #stub.rejected > 0)
+stub.subprocess_status = 0
 local bad = {
     'file:///C:/secret.mkv', 'FILE:///etc/passwd', '\\\\evil\\share\\a.mkv',
     'edl:///etc/passwd', 'memory://x', 'smb://evil/share/a', 'lavf://file:/etc/passwd',

@@ -1,0 +1,12 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # Đợi vài ngày để tránh bản vừa phát hành đã bị lỗi hoặc bị cài mã độc
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

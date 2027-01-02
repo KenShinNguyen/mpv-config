@@ -114,7 +114,7 @@ với khung hình tổng hợp. Đo phát thật bằng `benchmark.py` trong mpv
 | `Alt+f` | Bật/tắt chế độ tua nhanh mà không cần giữ phím |
 | `Ctrl+v` (macOS: `Cmd+v`) | Phát file/URL từ clipboard |
 | `h` | Lịch sử phát (memo) |
-| `Alt+s` | Bật/tắt bỏ qua đoạn quảng cáo YouTube (SponsorBlock) |
+| `Alt+s` | Bật/tắt bỏ qua đoạn quảng cáo YouTube (SponsorBlock). Chỉ gửi 4 ký tự đầu của mã băm, không gửi ID video |
 | `-` / `y` | Chọn chất lượng video / audio (stream) |
 | `Shift+w` | Cắt video thành WebM/WebP/GIF… |
 | `Ctrl+Shift+s` | Cắt video lossless |
@@ -228,8 +228,23 @@ chỉ bị bỏ qua, nên biểu hiện duy nhất là "phím tắt tự dưng k
 bộ giả lập API mpv tối thiểu ([`tests/mpv_stub.lua`](tests/mpv_stub.lua)) rồi
 kiểm tra hành vi mà không cần mở mpv.
 
-Cả ba chạy tự động trên mỗi push qua GitHub Actions
+Ba lệnh đầu chạy tự động trong pull request và trên `master` qua GitHub Actions
 ([`.github/workflows/check-config.yml`](.github/workflows/check-config.yml)).
+
+`sh tests/full_config_smoke.sh` nạp toàn bộ cấu hình và script bằng mpv thật, không cần
+mạng hay màn hình. Lệnh này báo lỗi khi mpv đổi hoặc bỏ một tùy chọn, hoặc khi script hỏng
+lúc nạp. CI chạy nó cùng hai bài `experience_smoke.sh` và `m1_smoke.sh`.
+
+### Theo dõi bản gốc
+
+Mỗi thứ Hai, [`upstream.yml`](.github/workflows/upstream.yml) thử cấu hình với bản mpv mới
+nhất và tạo một issue nếu script hoặc shader gốc thay đổi. Workflow không tự sửa mã. Sau khi
+xem và lấy phần cần thiết:
+
+```sh
+python3 tools/check-upstream.py            # xem lại danh sách
+python3 tools/check-upstream.py --update   # ghi nhận đã xem, rồi commit tools/upstream.json
+```
 
 ## Xử lý sự cố
 
@@ -289,6 +304,11 @@ Tuỳ chọn có thể đặt trong `script-opts/http-ytproxy.conf` (VD `chunk-s
 vì script cài ở `scripts/http-ytproxy/` (đã gitignore). Lưu ý: tắt proxy mà log
 vẫn còn `403 Forbidden` thì proxy không phải thủ phạm, quay lại nguyên nhân 1.
 
+**mpv 0.42 trở lên** tải web bằng libcurl, tự thử lại khi mất kết nối và chia nhỏ yêu cầu
+theo mức yt-dlp đề nghị. Vì vậy có thể không còn cần `http-ytproxy`. Cách so sánh: phát cùng
+một video hai lần, lần sau thêm `--script-opts=http-ytproxy=no`, tua vài lần và xem bảng
+**F9**. Nếu không khác nhau thì có thể bỏ proxy.
+
 > Đừng ép `extractor-args="youtube:player_client=..."` theo phỏng đoán — chọn
 > sai client có thể khiến yt-dlp không lấy được stream nào cả. Chỉ dùng khi log
 > chỉ rõ client hiện tại bị chặn và bạn biết client thay thế nào còn chạy được.
@@ -341,6 +361,11 @@ open -a mpv
 của userscript). `stream` và `ytdl` chạy streamlink/yt-dlp riêng nên không qua proxy, còn
 `proxy=` trong `protocol_hook.conf` hoặc action `mpv69`/`ls69` đặt proxy khác nên
 `http-ytproxy` tự đứng ngoài.
+
+## Giấy phép
+
+Phần tự viết của repo dùng giấy phép [MIT](LICENSE). Script, shader và phông chữ đi kèm giữ giấy
+phép riêng, liệt kê trong [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Scripts and Shaders Credits
 
