@@ -15,6 +15,7 @@
 --   8. safe_link(): link va phu de tu trinh duyet phai co scheme mang trong
 --      LINK_SCHEMES; khong mo file tren may hay duong dan UNC (//may/share).
 --   9. safe_playlist(): playlist tai ve file tam cung chi duoc tro ra mang.
+--  10. file_title(): ten file do trang web dat khong ra khoi thu muc tai duoc.
 --
 -- SHELL INJECTION -- vi sao phai doi:
 -- Script nay la handler cho scheme mpv://, tuc URL den THANG TU TRINH DUYET.
@@ -653,7 +654,27 @@ local function download_done()
     downloads.ok, downloads.failed = 0, 0
 end
 
-local function ytdl(url, referer, mode)
+-- Ten file do trang web dat (title=), dung lam dau ten trong mau -o cua yt-dlp.
+-- '/' va '\\' tao thu muc, '%' la cu phap cua mau, con '$' va '~' bi yt-dlp mo
+-- rong thanh bien moi truong va thu muc nha: doi het thanh '_'. Dau cham dau ten
+-- cung bo de khong ra file an hay '..'. Tra ve nil neu khong con gi.
+local TITLE_MAX = 120 -- byte; ten file toi da 255, con cho [id] va duoi file
+
+local function file_title(title)
+    title = title:gsub('[%c/\\:*?"<>|%%$~]', '_'):gsub('^[%s.]+', '')
+    if #title > TITLE_MAX then
+        -- Khong cat giua mot ky tu UTF-8 (byte noi tiep la 0x80-0xBF).
+        local cut = TITLE_MAX
+        while cut > 0 and title:byte(cut + 1) >= 0x80 and title:byte(cut + 1) < 0xC0 do
+            cut = cut - 1
+        end
+        title = title:sub(1, cut)
+    end
+    title = title:gsub('%s+$', '')
+    return title ~= '' and title or nil
+end
+
+local function ytdl(url, referer, mode, title)
     local args = {}
     if osv == 'Windows' then
         args[#args + 1] = tool('yt-dlp.exe', 'yt-dlp')
@@ -674,6 +695,17 @@ local function ytdl(url, referer, mode)
         -- Tren Linux ban cu khong doi thu muc, giu nguyen de khong thay doi
         -- noi file duoc tai ve.
         args[#args + 1] = 'yt-dlp'
+    end
+    -- Nhieu CDN tra 403 neu thieu Referer, giong khi phat bang play.
+    if referer ~= '' then
+        args[#args + 1] = '--add-headers'
+        args[#args + 1] = 'Referer:'..referer
+    end
+    -- Playlist HLS thuong chi ten la index hay master, nen ten trang moi cho
+    -- biet file nao la file nao.
+    if title then
+        args[#args + 1] = '-o'
+        args[#args + 1] = title..' [%(id)s].%(ext)s'
     end
     if mode == 'audio' then
         args[#args + 1] = '-f'
@@ -958,6 +990,10 @@ mp.add_hook("on_load", 1, function()
                 return
             end
         end
+        local title
+        if qs['title'] then
+            title = file_title(atobUrl(qs['title']))
+        end
         local subs
         if qs['subs'] then
             local ok4, why4 = safe_link(atobUrl(qs['subs']), 'phu de')
@@ -1083,7 +1119,7 @@ mp.add_hook("on_load", 1, function()
                 mp.set_property('force-window', 'yes')
             end
             for _, link in ipairs(links) do
-                ytdl(link, referer, audio and 'audio' or 'video')
+                ytdl(link, referer, audio and 'audio' or 'video', title)
             end
             -- Hand off the entire batch before closing a download-only window.
             if standalone and options.quit_after_ytdl == 'yes' then
